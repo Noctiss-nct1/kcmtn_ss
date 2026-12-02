@@ -19,6 +19,15 @@ cp .env.example .env        # lalu isi SUPABASE_URL, SUPABASE_SECRET_KEY, JWT_SE
 
 Saat produksi, isi juga `NODE_ENV=production`, `PUBLIC_URL` (alamat resmi situs, dipakai pada QR di surat), dan `JWT_SECRET` yang kuat.
 
+## Deploy ke Vercel
+
+Pengaturan sudah ada di `vercel.json` (pintu masuk `api/index.js`). Impor repo di Vercel, lalu isi Environment Variables:
+`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `JWT_SECRET`, `NODE_ENV=production`, `TRUST_PROXY=1`, `PUBLIC_URL`,
+`CRON_SECRET`, dan `NODEJS_HELPERS=0` (agar unggah berkas mentah diterima Express). Untuk email tambahkan variabel di `.env.example`.
+
+Perbedaan dengan server biasa: pembersihan berkas yatim berjalan sekali sehari (Vercel Cron), dan pembatas percobaan
+(rate limit) dihitung per instance sehingga tidak seketat di satu server.
+
 ## Perintah
 
 | Perintah | Fungsi |

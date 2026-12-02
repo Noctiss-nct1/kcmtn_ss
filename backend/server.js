@@ -17,6 +17,8 @@ const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const { createClient } = require('@supabase/supabase-js');
+const { waitUntil } = require('@vercel/functions');
+const { cleanupOrphanUploads } = require('./scripts/cleanup-uploads');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -554,7 +556,8 @@ app.post('/api/auth/forgot',
 
             const mail = buildResetEmail({ nama: (one(akun.warga) || {}).nama, link: `${base}/#reset-password?token=${token}`, menit: RESET_TTL_MIN });
             res.json(FORGOT_REPLY); // dijawab dulu; pengiriman email tidak memperlambat/menandai hasilnya
-            sendMail({ to: akun.email, ...mail }).catch(err => console.error('[forgot] gagal mengirim email:', err.message));
+            // waitUntil: di Vercel, fungsi tetap hidup sampai email selesai dikirim (di server biasa tidak berpengaruh)
+            waitUntil(sendMail({ to: akun.email, ...mail }).catch(err => console.error('[forgot] gagal mengirim email:', err.message)));
         } catch (err) {
             fail(res, err, 'forgot');
         }
@@ -625,6 +628,23 @@ async function ensureDocBucket() {
         console.warn(`⚠️  Tidak bisa menyiapkan bucket "${DOC_BUCKET}": ${err.message}. Upload berkas tidak akan berfungsi sebelum bucket dibuat.`);
     }
 }
+
+// Pembersihan berkas yatim terjadwal untuk hosting tanpa proses yang menyala terus (Vercel Cron, lihat vercel.json).
+// Hanya bisa dipanggil dengan CRON_SECRET; tanpa variabel itu endpoint ini selalu menolak.
+app.get('/api/cron/cleanup', async (req, res) => {
+    const secret = process.env.CRON_SECRET || '';
+    const given = Buffer.from(req.headers.authorization || '');
+    const expected = Buffer.from(`Bearer ${secret}`);
+    if (secret.length < 16 || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+        return res.status(401).json({ error: 'Tidak diizinkan.' });
+    }
+    try {
+        const r = await cleanupOrphanUploads(supabase, { bucket: DOC_BUCKET, apply: true });
+        res.json({ deleted: r.deleted });
+    } catch (err) {
+        fail(res, err, 'cron-cleanup');
+    }
+});
 
 app.post('/api/uploads', requireAuth,
     rateLimit('upload', 60, 60 * 60 * 1000, req => req.user && req.user.sub),
@@ -1012,8 +1032,9 @@ function withUploadedDocs(p) {
     return obj;
 }
 
-// Start Server
-app.listen(PORT, () => {
+// Start Server (hanya jika dijalankan langsung; di Vercel aplikasi diimpor oleh api/index.js)
+module.exports = app;
+if (require.main === module) app.listen(PORT, () => {
     console.log(`✅ E-Surat Express Backend running on http://localhost:${PORT}`);
     console.log(`📦 Database: Supabase (PostgreSQL)`);
     console.log(`🔗 Supabase URL: ${process.env.SUPABASE_URL || '(not set)'}`);
@@ -1030,7 +1051,6 @@ app.listen(PORT, () => {
         ensureDocBucket();
 
         // Bersihkan berkas yatim (diunggah tapi pengajuan tidak jadi dikirim): 2 menit setelah start, lalu tiap 6 jam.
-        const { cleanupOrphanUploads } = require('./scripts/cleanup-uploads');
         const runCleanup = () => cleanupOrphanUploads(supabase, { bucket: DOC_BUCKET, apply: true })
             .then(r => { if (r.deleted) console.log(`🧹 ${r.deleted} berkas yatim dihapus dari storage.`); })
             .catch(err => console.warn(`🧹 Pembersihan berkas dilewati: ${err.message}`));
