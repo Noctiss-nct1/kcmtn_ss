@@ -1,0 +1,26 @@
+{
+  "name": "esurat-backend",
+  "version": "1.0.0",
+  "description": "Backend API Supabase (PostgreSQL) untuk Sistem Pelayanan Surat Online (EPD Digital Services)",
+  "main": "backend/server.js",
+  "scripts": {
+    "prestart": "node tools/build.js",
+    "start": "node backend/server.js",
+    "predev": "node tools/build.js",
+    "dev": "node backend/server.js",
+    "build": "node tools/build.js",
+    "seed": "node backend/scripts/seed.js",
+    "test": "node --test",
+    "test:e2e": "node tests/e2e.js",
+    "cleanup:uploads": "node backend/scripts/cleanup-uploads.js",
+    "test:e2e-reset": "node tests/e2e-reset.js"
+  },
+  "dependencies": {
+    "@supabase/server": "^1.4.1",
+    "@supabase/supabase-js": "^2.112.4",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.18.2"
+  }
+}

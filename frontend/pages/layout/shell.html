@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Surat Kecamatan - Sistem Pelayanan Surat Online</title>
+    <meta name="description"
+        content="Sistem Pelayanan Surat Online Terpadu Kecamatan Digital. Ajukan surat keterangan domisili, usaha, pengantar, dan lainnya secara online dan cepat.">
+    <meta name="theme-color" content="#16a34a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="E-Surat">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="assets/icon-192.png">
+    <link rel="apple-touch-icon" href="assets/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+
+    <!-- ========== SIDEBAR ========== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-inner">
+
+            <!-- Brand Logo at Top -->
+            <div class="sidebar-brand">
+                <div class="brand-logo-badge" style="background: transparent; box-shadow: none; border: none;">
+                    <img src="assets/logo-kukar.png" alt="Logo Kecamatan Sanga Sanga" style="width: 100%; height: 100%; object-fit: contain;">
+                </div>
+                <div class="brand-info">
+                    <div class="brand-title">Kecamatan Sanga-sanga</div>
+                    <div class="brand-subtitle">Melayani dengan Hati</div>
+                </div>
+            </div>
+
+            <!-- Main Navigation -->
+            <nav class="sidebar-nav">
+                <a href="#dashboard" class="nav-item active" data-view="dashboard">
+                    <i class="fa-solid fa-house-chimney"></i>
+                    <span>Beranda</span>
+                </a>
+
+                <!-- Menu warga -->
+                <div class="nav-group" data-role-only="citizen">
+                    <a href="#katalog" class="nav-item" data-view="katalog">
+                        <i class="fa-solid fa-file-lines"></i>
+                        <span>Layanan</span>
+                    </a>
+                    <a href="#surat-saya" class="nav-item" data-view="surat-saya">
+                        <i class="fa-solid fa-clipboard-list"></i>
+                        <span id="navSuratSayaLabel">Pengajuan Saya</span>
+                    </a>
+                </div>
+
+                <!-- Menu admin -->
+                <div class="nav-group hidden" data-role-only="admin">
+                    <div class="sidebar-section-label">Pekerjaan</div>
+                    <a href="#admin-verifikasi" class="nav-item" data-view="admin-verifikasi">
+                        <i class="fa-solid fa-clipboard-check"></i>
+                        <span>Verifikasi Surat</span>
+                        <span class="nav-count hidden" id="adminPendingBadge">0</span>
+                    </a>
+                    <a href="#admin-arsip" class="nav-item" data-view="admin-arsip">
+                        <i class="fa-solid fa-box-archive"></i>
+                        <span>Arsip & Laporan</span>
+                    </a>
+                    <div class="sidebar-section-label">Referensi</div>
+                    <a href="#katalog" class="nav-item" data-view="katalog">
+                        <i class="fa-solid fa-file-lines"></i>
+                        <span>Katalog Layanan</span>
+                    </a>
+                </div>
+
+                <!-- Akun (semua peran) -->
+                <div class="sidebar-section-label hidden" data-role-only="admin">Akun</div>
+                <a href="#" class="nav-item" data-onclick="notifComponent.bukaDaftar()">
+                    <i class="fa-solid fa-bell"></i>
+                    <span>Notifikasi</span>
+                    <span class="nav-count hidden" id="notifSidebarBadge">0</span>
+                </a>
+                <a href="#pengaturan" class="nav-item" data-view="pengaturan">
+                    <i class="fa-solid fa-user"></i>
+                    <span>Profil Saya</span>
+                </a>
+            </nav>
+
+            <!-- Sidebar Bottom: Help Card & Footer -->
+            <div class="sidebar-bottom-wrap">
+                <div class="sidebar-help-card">
+                    <div class="help-card-title">Butuh Bantuan?</div>
+                    <p class="help-card-desc">Hubungi kami jika ada kendala atau pertanyaan.</p>
+                    <button class="btn-help-contact" data-onclick="app.openModal('contactModal')">
+                        <i class="fa-solid fa-headset"></i> Hubungi Kecamatan
+                    </button>
+                </div>
+
+                <div class="sidebar-copyright">
+                    &copy; 2026 Kecamatan Sanga-sanga.<br>All rights reserved.
+                </div>
+            </div>
+
+        </div>
+    </aside>
+
+    <!-- Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- ========== MAIN WRAPPER ========== -->
+    <div class="main-wrapper">
+
+        <!-- Top Navigation Bar -->
+        <header class="top-header">
+            <!-- Mobile Brand Header (matching Mockup Screen 1) -->
+            <div class="mobile-brand-header mobile-only">
+                <div class="mobile-brand-logo-badge" style="background: transparent; box-shadow: none; border: none;">
+                    <img src="assets/logo-kukar.png" alt="Logo Kecamatan Sanga Sanga" style="width: 100%; height: 100%; object-fit: contain;">
+                </div>
+                <div class="mobile-brand-info">
+                    <div class="mobile-brand-title">Kecamatan Sanga-sanga</div>
+                    <div class="mobile-brand-subtitle">Kabupaten Kutai Kartanegara</div>
+                </div>
+            </div>
+
+            <!-- Desktop Search bar (Pill shape) -->
+            <div class="header-search-wrap fl-wrap desktop-only">
+                <i class="fa-solid fa-magnifying-glass header-search-icon"></i>
+                <input type="text" class="header-search fl-input" id="globalSearchInput" placeholder=" " autocomplete="off"
+                    data-oninput="app.handleGlobalSearch(this.value)">
+                <label class="fl-label" for="globalSearchInput" data-i18n="topbar.search.label">Cari layanan, pengajuan, atau informasi</label>
+            </div>
+
+            <!-- Right Actions: Notifications & User Profile Chip -->
+            <div class="header-actions">
+                <!-- Notification Bell -->
+                <button class="topbar-icon-btn notif-btn" title="Notifikasi" aria-label="Notifikasi" data-onclick="notifComponent.bukaDaftar()">
+                    <i class="fa-solid fa-bell"></i>
+                    <span class="badge-dot-count hidden" id="headerNotifBadge">0</span>
+                </button>
+
+                <!-- Quick Theme Toggle (Mobile) -->
+                <button class="topbar-icon-btn mobile-only" title="Ganti Mode Gelap/Terang" data-onclick="app.toggleTheme()">
+                    <i class="fa-solid fa-moon" id="mobileHeaderThemeIcon"></i>
+                </button>
+
+                <!-- User Profile Chip with Dropdown (Desktop Only) -->
+                <div class="user-profile-chip-wrap desktop-only">
+                    <div class="user-profile-chip" id="userProfileChip" data-onclick="app.toggleProfileDropdown()">
+                        <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+                            alt="Avatar" class="user-chip-avatar" id="headerUserAvatar">
+                        <div class="user-chip-info">
+                            <span class="user-chip-name" id="headerUserName"></span>
+                            <span class="user-chip-role" id="headerUserRole">Warga</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down user-chip-arrow"></i>
+                    </div>
+
+                    <!-- Dropdown Menu -->
+                    <div class="profile-dropdown-menu hidden" id="profileDropdownMenu">
+                        <div class="dropdown-header">
+                            <div class="font-bold text-slate-800" id="dropdownUserName"></div>
+                            <div class="text-xs text-slate-500" id="dropdownUserNik"></div>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <!-- Role Switcher -->
+                        <div class="dropdown-item-role">
+                            <span class="text-xs font-semibold text-slate-500">Peran Aktif:</span>
+                            <div class="role-toggle-group">
+                                <button class="role-btn active" id="roleCitizenBtn" data-role="citizen" data-onclick="app.switchRole('citizen')">
+                                    <i class="fa-solid fa-user"></i> Warga
+                                </button>
+                                <button class="role-btn" id="roleAdminBtn" data-role="admin" data-onclick="app.switchRole('admin')">
+                                    <i class="fa-solid fa-user-shield"></i> Admin
+                                </button>
+                            </div>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <a href="#" class="dropdown-item" data-onclick="app.navigateTo('pengaturan'); app.closeProfileDropdown();">
+                            <i class="fa-solid fa-user-gear"></i> Profil Saya
+                        </a>
+                        <a href="#" class="dropdown-item" data-onclick="app.toggleTheme()">
+                            <i class="fa-solid fa-moon" id="dropdownThemeIcon"></i> Ganti Tema (<span id="dropdownThemeLabel">Gelap</span>)
+                        </a>
+                        <a href="#" class="dropdown-item" data-onclick="app.openModal('contactModal'); app.closeProfileDropdown();">
+                            <i class="fa-solid fa-headset"></i> Hubungi Kecamatan
+                        </a>
+                        <div class="dropdown-divider"></div>
+                        <a href="#" class="dropdown-item text-danger" data-onclick="app.handleLogout()">
+                            <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </header>
+
+        <!-- ========== MAIN CONTENT ========== -->
+        <main class="main-content">
+
+            <!-- INCLUDE: warga/view-dashboard.html -->
+
+            <!-- INCLUDE: umum/view-detail-layanan.html -->
+
+            <!-- INCLUDE: umum/view-katalog.html -->
+
+            <!-- INCLUDE: warga/view-pengajuan-baru.html -->
+
+            <!-- INCLUDE: warga/view-surat-saya.html -->
+
+            <!-- INCLUDE: admin/view-admin-beranda.html -->
+
+            <!-- INCLUDE: admin/view-admin-verifikasi.html -->
+
+
+            <!-- INCLUDE: admin/view-admin-arsip.html -->
+
+
+            <!-- INCLUDE: umum/view-cek-keaslian.html -->
+
+
+            <!-- INCLUDE: umum/view-panduan.html -->
+
+            <!-- INCLUDE: umum/view-informasi.html -->
+
+
+            <!-- INCLUDE: umum/view-pengaturan.html -->
+
+        </main>
+    </div><!-- end .main-wrapper -->
+
+
+    <!-- ========== MODAL 0: PORTAL LOGIN SYSTEM ========== -->
+    <div class="modal-backdrop" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+        <div class="auth-container-card">
+            <!-- PANEL KIRI: IDENTITAS KECAMATAN (di ponsel menjadi header ringkas) -->
+            <div class="auth-brand-panel">
+                <div class="auth-brand-header">
+                    <div class="auth-logo-badge">
+                        <img src="assets/logo-kukar.png" alt="Logo Kecamatan Sanga-sanga">
+                    </div>
+                    <div class="auth-brand-text">
+                        <h2 class="auth-brand-title">Kecamatan Sanga-sanga</h2>
+                        <h3 class="auth-brand-sub" data-i18n="modal.login.brand.title">Sistem Pelayanan Surat Online</h3>
+                    </div>
+                    <p class="auth-brand-slogan" data-i18n="modal.login.brand.slogan">"Pelayanan mudah, cepat, dan transparan"</p>
+                </div>
+
+                <div class="auth-brand-info">
+                    <div class="auth-info-item">
+                        <span class="auth-info-label" data-i18n="modal.login.jamLabel">Jam Pelayanan</span>
+                        <span data-i18n="modal.login.jamVal">Senin - Jumat, 08:00 - 15:30 WITA</span>
+                    </div>
+                    <div class="auth-info-item">
+                        <span class="auth-info-label" data-i18n="modal.login.alamatLabel">Alamat Kantor</span>
+                        <span data-i18n="modal.login.alamatVal">Jl. Jend. Sudirman No. 1, Kecamatan Sanga-sanga, Kutai Kartanegara, Kalimantan Timur</span>
+                    </div>
+                </div>
+
+                <div class="auth-brand-footer">
+                    &copy; 2026 Pemerintah Kecamatan Sanga-sanga
+                </div>
+            </div>
+
+            <!-- PANEL KANAN: FORM MASUK -->
+            <div class="auth-form-panel">
+                <div class="auth-form-header">
+                    <div>
+                        <h2 class="auth-welcome-title" id="loginTitle" data-i18n="modal.login.welcome">Selamat Datang</h2>
+                        <p class="auth-welcome-desc" data-i18n="modal.login.desc">Masuk ke akun Anda untuk memulai layanan</p>
+                    </div>
+                    <div class="auth-lang" role="group" aria-label="Bahasa / Language">
+                        <button type="button" class="auth-lang-btn active" data-lang="id" data-onclick="app.setLoginLang('id')">ID</button>
+                        <button type="button" class="auth-lang-btn" data-lang="en" data-onclick="app.setLoginLang('en')">EN</button>
+                    </div>
+                </div>
+
+                <!-- Pilihan peran: Warga / Admin -->
+                <div class="auth-role-toggle" role="tablist">
+                    <button type="button" class="auth-role-btn active" id="loginTabUser" role="tab" aria-selected="true"
+                        data-onclick="app.switchLoginTab('user')">
+                        <i class="fa-solid fa-users"></i> <span data-i18n="modal.login.tabUser">Warga</span>
+                    </button>
+                    <button type="button" class="auth-role-btn" id="loginTabAdmin" role="tab" aria-selected="false"
+                        data-onclick="app.switchLoginTab('admin')">
+                        <i class="fa-solid fa-user-shield"></i> <span data-i18n="modal.login.tabAdmin">Admin</span>
+                    </button>
+                </div>
+
+                <!-- FORM LOGIN 1: WARGA -->
+                <form id="formLoginUser" novalidate data-onsubmit="app.handleLoginSubmit(event, 'user')">
+                    <div class="auth-field">
+                        <div class="auth-label-row">
+                            <label class="form-label" for="loginUserNik"><span data-i18n="form.nik">NIK (Nomor Induk Kependudukan)</span></label>
+                            <span class="auth-counter" id="loginNikCount">0/16</span>
+                        </div>
+                        <input type="text" id="loginUserNik" class="form-input" data-i18n-placeholder="modal.login.nikPh"
+                            placeholder="Masukkan 16 digit NIK" maxlength="16" autocomplete="username" inputmode="numeric">
+                    </div>
+                    <div class="auth-field">
+                        <label class="form-label" for="loginUserPass">Password</label>
+                        <div class="input-with-icon">
+                            <input type="password" id="loginUserPass" class="form-input" placeholder="••••••••"
+                                autocomplete="current-password">
+                            <button type="button" class="input-eye-btn" aria-label="Tampilkan password"
+                                data-onclick="app.togglePasswordVisibility('loginUserPass')">
+                                <i class="fa-solid fa-eye" id="eye_loginUserPass"></i>
+                            </button>
+                        </div>
+                        <div class="auth-caps hidden" data-caps><i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="modal.login.caps">Caps Lock sedang aktif</span></div>
+                    </div>
+
+                    <div class="auth-error hidden" id="loginErrUser" role="alert"></div>
+
+                    <div class="auth-flex-row">
+                        <label class="checkbox-label" style="font-size:0.82rem;">
+                            <input type="checkbox" id="loginRememberUser" checked>
+                            <span data-i18n="modal.login.ingatSaya">Ingat saya</span>
+                        </label>
+                        <a href="#" class="auth-link" data-onclick="app.openForgot()" data-i18n="modal.login.lupaPass">Lupa password?</a>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-full btn-lg auth-submit">
+                        <span class="btn-label"><i class="fa-solid fa-right-to-bracket"></i> <span data-i18n="modal.login.btnUser">Masuk</span></span>
+                        <span class="btn-loading"><i class="fa-solid fa-spinner fa-spin"></i> <span data-i18n="modal.login.loading">Memproses...</span></span>
+                    </button>
+
+                    <p class="auth-register">
+                        <span data-i18n="modal.login.belumPunya">Belum punya akun?</span>
+                        <button type="button" class="auth-register-link" data-onclick="app.openModal('registerModal')" data-i18n="modal.login.daftar">Daftar sekarang</button>
+                    </p>
+                </form>
+
+                <!-- FORM LOGIN 2: ADMIN KECAMATAN -->
+                <form id="formLoginAdmin" class="hidden" novalidate data-onsubmit="app.handleLoginSubmit(event, 'admin')">
+                    <div class="auth-field">
+                        <label class="form-label" for="loginAdminNip" data-i18n="modal.login.nipLabel">Email / NIP Admin</label>
+                        <input type="text" id="loginAdminNip" class="form-input" data-i18n-placeholder="modal.login.nipPh"
+                            placeholder="Masukkan Email atau NIP" autocomplete="username">
+                    </div>
+                    <div class="auth-field">
+                        <label class="form-label" for="loginAdminPass">Password</label>
+                        <div class="input-with-icon">
+                            <input type="password" id="loginAdminPass" class="form-input" placeholder="••••••••"
+                                autocomplete="current-password">
+                            <button type="button" class="input-eye-btn" aria-label="Tampilkan password"
+                                data-onclick="app.togglePasswordVisibility('loginAdminPass')">
+                                <i class="fa-solid fa-eye" id="eye_loginAdminPass"></i>
+                            </button>
+                        </div>
+                        <div class="auth-caps hidden" data-caps><i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="modal.login.caps">Caps Lock sedang aktif</span></div>
+                    </div>
+
+                    <div class="auth-error hidden" id="loginErrAdmin" role="alert"></div>
+
+                    <div class="auth-flex-row">
+                        <label class="checkbox-label" style="font-size:0.82rem;">
+                            <input type="checkbox" id="loginRememberAdmin" checked>
+                            <span data-i18n="modal.login.ingatSaya">Ingat saya</span>
+                        </label>
+                        <a href="#" class="auth-link" data-onclick="app.infoResetPetugas()" data-i18n="modal.login.resetPass">Reset password</a>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-full btn-lg auth-submit">
+                        <span class="btn-label"><i class="fa-solid fa-user-shield"></i> <span data-i18n="modal.login.btnAdmin">Masuk Admin</span></span>
+                        <span class="btn-loading"><i class="fa-solid fa-spinner fa-spin"></i> <span data-i18n="modal.login.loading">Memproses...</span></span>
+                    </button>
+                </form>
+
+                <!-- Layanan publik: tanpa perlu login -->
+                <div class="auth-public">
+                    <a href="#cek-keaslian" class="auth-public-link" data-onclick="app.bukaCekKeaslian(); return false;">
+                        <i class="fa-solid fa-qrcode"></i>
+                        <span><strong data-i18n="modal.login.cekTitle">Cek Keaslian Surat</strong>
+                            <small data-i18n="modal.login.cekDesc">Tanpa perlu login, cukup masukkan kode atau nomor surat</small></span>
+                        <i class="fa-solid fa-chevron-right auth-public-arrow"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL DAFTAR AKUN BARU (MASYARAKAT) ========== -->
+    <div class="modal-backdrop" id="registerModal">
+        <div class="modal-content modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-user-plus text-cyan-600"></i> <span data-i18n="modal.register.title">Pendaftaran Akun Masyarakat Baru</span></h3>
+                <button class="modal-close" data-onclick="app.closeModal('registerModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="formRegister" novalidate data-onsubmit="app.handleRegisterSubmit(event)">
+                    <div class="form-group mb-3">
+                        <label class="form-label"><span data-i18n="form.nik">NIK (Nomor Induk Kependudukan)</span> <span class="required">*</span></label>
+                        <input type="text" id="regNik" class="form-input" placeholder="Masukkan 16 digit NIK"
+                            maxlength="16" minlength="16" inputmode="numeric" pattern="[0-9]{16}" autocomplete="off"
+                            data-i18n-title="val.nik" title="NIK harus tepat 16 digit angka." required>
+                        <p class="text-xs text-slate-500 mt-1">16 digit angka, sesuai KTP.</p>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label class="form-label"><span data-i18n="form.nama">Nama Lengkap (Sesuai KTP)</span> <span class="required">*</span></label>
+                        <input type="text" id="regNama" class="form-input" placeholder="Nama lengkap Anda" minlength="3" autocomplete="name" required>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label class="form-label">Email Active <span class="required">*</span></label>
+                        <input type="email" id="regEmail" class="form-input" placeholder="email@domain.com" autocomplete="email" required>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label class="form-label"><span data-i18n="form.noHp">Nomor WhatsApp / HP</span> <span class="required">*</span></label>
+                        <input type="tel" id="regHp" class="form-input" placeholder="0812xxxxxxxx" inputmode="tel" autocomplete="tel" pattern="[0-9+-s]{8,20}" data-i18n-title="val.hp" title="Nomor HP tidak valid (8-20 digit)." required>
+                    </div>
+                    <div class="form-group mb-4">
+                        <label class="form-label">Password <span class="required">*</span></label>
+                        <input type="password" id="regPass" class="form-input" placeholder="Buat kata sandi aman"
+                            minlength="8" maxlength="72" autocomplete="new-password" required>
+                        <p class="text-xs text-slate-500 mt-1">Minimal 8 karakter. Gunakan kombinasi huruf dan angka.</p>
+                    </div>
+                    <div class="auth-error hidden" id="regErr" role="alert"></div>
+                    <button type="submit" class="btn btn-primary w-full btn-lg">
+                        <i class="fa-solid fa-user-check"></i> <span data-i18n="modal.register.btn">Daftar Sekarang</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL LUPA PASSWORD (kirim tautan reset ke email) ========== -->
+    <div class="modal-backdrop" id="forgotPasswordModal">
+        <div class="modal-content modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-key text-amber-500"></i> <span data-i18n="modal.forgot.title">Lupa Password</span></h3>
+                <button class="modal-close" aria-label="Tutup" data-onclick="app.closeModal('forgotPasswordModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-sm text-slate-600 mb-4" data-i18n="modal.forgot.desc">Masukkan NIK atau email akun Anda. Kami akan mengirim tautan untuk membuat password baru ke email yang terdaftar.</p>
+                <form id="formForgot" novalidate data-onsubmit="app.handleForgotSubmit(event)">
+                    <div class="form-group mb-3">
+                        <label class="form-label" for="forgotInput" data-i18n="modal.forgot.label">NIK atau Email Terdaftar</label>
+                        <input type="text" id="forgotInput" class="form-input" data-i18n-placeholder="modal.forgot.ph"
+                            placeholder="Masukkan NIK atau email Anda" autocomplete="username">
+                    </div>
+                    <div class="auth-error hidden" id="forgotErr" role="alert"></div>
+                    <div class="auth-ok hidden" id="forgotOk" role="status"></div>
+                    <button type="submit" class="btn btn-primary w-full btn-lg auth-submit">
+                        <span class="btn-label"><i class="fa-solid fa-paper-plane"></i> <span data-i18n="modal.forgot.btn">Kirim Tautan Reset</span></span>
+                        <span class="btn-loading"><i class="fa-solid fa-spinner fa-spin"></i> <span data-i18n="modal.login.loading">Memproses...</span></span>
+                    </button>
+                </form>
+                <p class="auth-hint" data-i18n="modal.forgot.hint">Belum mendaftarkan email atau tidak bisa membuka email? Datang ke Kantor Kecamatan dengan membawa KTP.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL BUAT PASSWORD BARU (dibuka dari tautan di email) ========== -->
+    <div class="modal-backdrop" id="resetPasswordModal">
+        <div class="modal-content modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-lock text-emerald-600"></i> <span data-i18n="modal.reset.title">Buat Password Baru</span></h3>
+                <button class="modal-close" aria-label="Tutup" data-onclick="app.closeModal('resetPasswordModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-sm text-slate-600 mb-4" data-i18n="modal.reset.desc">Masukkan password baru untuk akun Anda (minimal 8 karakter).</p>
+                <form id="formReset" novalidate data-onsubmit="app.handleResetSubmit(event)">
+                    <div class="form-group mb-3">
+                        <label class="form-label" for="resetPass" data-i18n="modal.reset.new">Password Baru</label>
+                        <div class="input-with-icon">
+                            <input type="password" id="resetPass" class="form-input" autocomplete="new-password" placeholder="••••••••">
+                            <button type="button" class="input-eye-btn" aria-label="Tampilkan password" data-onclick="app.togglePasswordVisibility('resetPass')">
+                                <i class="fa-solid fa-eye" id="eye_resetPass"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label class="form-label" for="resetPass2" data-i18n="modal.reset.confirm">Ulangi Password Baru</label>
+                        <div class="input-with-icon">
+                            <input type="password" id="resetPass2" class="form-input" autocomplete="new-password" placeholder="••••••••">
+                            <button type="button" class="input-eye-btn" aria-label="Tampilkan password" data-onclick="app.togglePasswordVisibility('resetPass2')">
+                                <i class="fa-solid fa-eye" id="eye_resetPass2"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="auth-error hidden" id="resetErr" role="alert"></div>
+                    <button type="submit" class="btn btn-primary w-full btn-lg auth-submit">
+                        <span class="btn-label"><i class="fa-solid fa-check"></i> <span data-i18n="modal.reset.btn">Simpan Password Baru</span></span>
+                        <span class="btn-loading"><i class="fa-solid fa-spinner fa-spin"></i> <span data-i18n="modal.login.loading">Memproses...</span></span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL 2: ADMIN VERIFIKASI ========== -->
+    <div class="modal-backdrop" id="verifyActionModal">
+        <div class="modal-content modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">
+                    <i class="fa-solid fa-clipboard-check"></i> Verifikasi Surat Masuk
+                    <span class="vf-resi" id="verifyModalResi"></span>
+                    <span id="verifyModalStatus"></span>
+                </h3>
+                <button class="modal-close" data-onclick="app.closeModal('verifyActionModal')">&times;</button>
+            </div>
+            <div class="modal-body" id="verifyActionModalBody"></div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL 3: CETAK SURAT RESMI (KOP SURAT) ========== -->
+    <div class="modal-backdrop" id="letterPrintModal">
+        <div class="modal-content modal-xl">
+            <div class="modal-header no-print">
+                <h3 class="modal-title">
+                    <i class="fa-solid fa-print"></i> Pratinjau Surat Resmi
+                </h3>
+                <div class="header-modal-actions">
+                    <button class="btn btn-primary" data-onclick="window.print()">
+                        <i class="fa-solid fa-print"></i> Cetak / Simpan PDF
+                    </button>
+                    <button class="modal-close" data-onclick="app.closeModal('letterPrintModal')">&times;</button>
+                </div>
+            </div>
+            <div class="modal-body p-0">
+                <div id="officialLetterPaper" class="letter-paper"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL HUBUNGI KECAMATAN ========== -->
+    <div class="modal-backdrop" id="contactModal">
+        <div class="modal-content modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-headset text-blue"></i> Layanan Bantuan Kecamatan</h3>
+                <button class="modal-close" data-onclick="app.closeModal('contactModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-sm text-slate-600 mb-4">Butuh bantuan pengajuan surat atau memiliki pertanyaan terkait pelayanan publik? Hubungi kanal resmi kami:</p>
+                <div class="contact-channels-grid">
+                    <a href="https://wa.me/6281234567890" target="_blank" class="contact-channel-card">
+                        <div class="channel-icon bg-green-soft text-green"><i class="fa-brands fa-whatsapp"></i></div>
+                        <div class="channel-info">
+                            <div class="channel-name">WhatsApp Helpdesk</div>
+                            <div class="channel-val">0812-3456-7890 (24 Jam)</div>
+                        </div>
+                    </a>
+                    <a href="tel:0215551234" class="contact-channel-card">
+                        <div class="channel-icon bg-blue-soft text-blue"><i class="fa-solid fa-phone"></i></div>
+                        <div class="channel-info">
+                            <div class="channel-name">Telepon Kantor</div>
+                            <div class="channel-val">(021) 555-1234 (Senin - Jumat)</div>
+                        </div>
+                    </a>
+                    <a href="mailto:pelayanan@kecamatansangasanga.go.id" class="contact-channel-card">
+                        <div class="channel-icon bg-purple-soft text-purple"><i class="fa-solid fa-envelope"></i></div>
+                        <div class="channel-info">
+                            <div class="channel-name">Email Pelayanan</div>
+                            <div class="channel-val">pelayanan@kecamatansangasanga.go.id</div>
+                        </div>
+                    </a>
+                    <div class="contact-channel-card">
+                        <div class="channel-icon bg-amber-soft text-amber"><i class="fa-solid fa-location-dot"></i></div>
+                        <div class="channel-info">
+                            <div class="channel-name">Kantor Kecamatan</div>
+                            <div class="channel-val">Jl. Merdeka No. 10, Kecamatan Sanga-sanga</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL NOTIFIKASI (isi dibangun oleh js/umum/notifikasi.js) ========== -->
+    <div class="modal-backdrop" id="notifModal">
+        <div class="modal-content modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-bell text-blue"></i> <span id="notifModalTitle">Notifikasi</span></h3>
+                <button class="modal-close" data-onclick="app.closeModal('notifModal')" aria-label="Tutup">&times;</button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="notif-list-container" id="notifList"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" id="notifMarkAllBtn" data-onclick="notifComponent.markAllRead()">Tandai semua dibaca</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="notifCloseBtn" data-onclick="app.closeModal('notifModal')">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL SYARAT LAYANAN (dibuka dari Katalog) ========== -->
+    <div class="modal-backdrop" id="syaratModal">
+        <div class="modal-content modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title" id="syaratModalTitle">Persyaratan</h3>
+                <button class="modal-close" data-onclick="app.closeModal('syaratModal')" aria-label="Tutup">&times;</button>
+            </div>
+            <div class="modal-body" id="syaratModalBody"></div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL DETAIL PENGAJUAN (Screens 6-10 Mockup) ========== -->
+    <div class="modal-backdrop" id="trackingDetailModal">
+        <div class="modal-content modal-md tracking-detail-modal-card">
+            <div class="tracking-detail-header">
+                <button class="btn-back-icon" data-onclick="app.closeModal('trackingDetailModal')">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </button>
+                <h2 class="tracking-modal-title">Detail Pengajuan</h2>
+                <button class="modal-close-icon" data-onclick="app.closeModal('trackingDetailModal')">&times;</button>
+            </div>
+            <div class="modal-body p-4" id="trackingDetailModalBody">
+                <!-- Dynamically rendered by trackingComponent -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MOBILE BOTTOM NAVIGATION BAR (Matching Mockup) ========== -->
+    <nav class="mobile-bottom-nav">
+        <a href="#dashboard" class="mobile-bottom-nav-item active" data-view="dashboard">
+            <i class="fa-solid fa-house"></i>
+            <span>Beranda</span>
+        </a>
+        <a href="#katalog" class="mobile-bottom-nav-item" data-view="katalog">
+            <i class="fa-solid fa-file-lines"></i>
+            <span>Layanan</span>
+        </a>
+        <a href="#pengajuan-baru" class="mobile-bottom-nav-item fab" data-view="pengajuan-baru">
+            <div class="fab-icon"><i class="fa-solid fa-plus"></i></div>
+            <span>Ajukan</span>
+        </a>
+        <a href="#surat-saya" class="mobile-bottom-nav-item" data-view="surat-saya">
+            <i class="fa-solid fa-clipboard-list"></i>
+            <span>Pengajuan</span>
+        </a>
+        <a href="#pengaturan" class="mobile-bottom-nav-item" data-view="pengaturan">
+            <i class="fa-solid fa-user"></i>
+            <span>Profil</span>
+        </a>
+    </nav>
+
+    <!-- Toast Notification -->
+    <div class="server-banner hidden" id="serverBanner" role="alert">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        <div class="server-banner-text"><strong id="serverBannerTitle"></strong> <span id="serverBannerDesc"></span></div>
+        <a class="btn btn-sm server-banner-btn hidden" id="serverBannerLink" href="#"></a>
+        <button type="button" class="btn btn-sm server-banner-btn" id="serverBannerReload" data-onclick="app.muatUlang()" data-i18n="server.reload">Muat ulang</button>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="js/core/actions.js?v=3.9"></script>
+    <script src="js/core/config.js?v=3.9"></script>
+    <script src="js/core/store.js?v=3.9"></script>
+    <script src="js/core/api.js?v=3.9"></script>
+    <script src="js/vendor/qrcode.min.js"></script>
+    <script src="js/umum/catalog.js?v=3.9"></script>
+    <script src="js/warga/formWizard.js?v=3.9"></script>
+    <script src="js/warga/tracking.js?v=3.9"></script>
+    <script src="js/umum/lightbox.js?v=3.9"></script>
+    <script src="js/umum/notifikasi.js?v=3.9"></script>
+    <script src="js/admin/admin.js?v=3.9"></script>
+    <script src="js/admin/beranda.js?v=3.9"></script>
+    <script src="js/umum/letterTemplate.js?v=3.9"></script>
+    <script src="js/umum/qrValidator.js?v=3.9"></script>
+    <script src="js/core/translations.js?v=3.9"></script>
+    <script src="js/core/validasi.js?v=3.9"></script>
+    <script src="js/core/kekuatan.js?v=3.9"></script>
+    <script src="js/core/select.js?v=3.9"></script>
+    <script src="js/core/app.js?v=3.9"></script>
+    <script src="js/core/pwa.js?v=3.9"></script>
+
+    <!-- Dashboard widget data renderer -->
+    <script src="js/warga/dashboard.js?v=3.9"></script>
+
+</body>
+
+</html>

@@ -1,0 +1,325 @@
+<!-- ===== VIEW 9: PENGATURAN ===== -->
+            <section id="view-pengaturan" class="content-view">
+                <div class="view-header">
+                    <div>
+                        <h1 class="view-title" data-i18n="settings.title">Pengaturan</h1>
+                        <p class="view-subtitle" data-i18n="settings.subtitle">Kelola akun dan preferensi Anda</p>
+                    </div>
+                </div>
+
+                <div class="settings-container" style="display:grid; grid-template-columns: 280px 1fr; gap:1.5rem; align-items:start;">
+
+                    <!-- LEFT: Menu Pengaturan -->
+                    <div class="card" style="position:sticky; top:1.5rem;">
+                        <div class="card-body" style="padding:0.75rem;">
+                            <div class="settings-menu-list">
+                                <button class="settings-tab-btn active" id="settingsTabProfil" data-onclick="app.switchSettingsTab('profil')">
+                                    <i class="fa-solid fa-user" style="color:var(--cyan-600);"></i>
+                                    <div>
+                                        <div class="tab-title" data-i18n="settings.tab.profil">Profil Saya</div>
+                                        <div class="tab-desc" data-i18n="settings.tab.profil.desc">Kelola informasi pribadi</div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right tab-arrow"></i>
+                                </button>
+                                <button class="settings-tab-btn" id="settingsTabKeamanan" data-onclick="app.switchSettingsTab('keamanan')">
+                                    <i class="fa-solid fa-lock" style="color:var(--amber-500);"></i>
+                                    <div>
+                                        <div class="tab-title" data-i18n="settings.tab.keamanan">Keamanan</div>
+                                        <div class="tab-desc" data-i18n="settings.tab.keamanan.desc">Password dan keamanan akun</div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right tab-arrow"></i>
+                                </button>
+                                <button class="settings-tab-btn" id="settingsTabNotifikasi" data-onclick="app.switchSettingsTab('notifikasi')">
+                                    <i class="fa-solid fa-bell" style="color:var(--indigo-500);"></i>
+                                    <div>
+                                        <div class="tab-title" data-i18n="settings.tab.notifikasi">Notifikasi</div>
+                                        <div class="tab-desc" data-i18n="settings.tab.notifikasi.desc">Atur pemberitahuan sistem</div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right tab-arrow"></i>
+                                </button>
+                                <button class="settings-tab-btn" id="settingsTabPreferensi" data-onclick="app.switchSettingsTab('preferensi')">
+                                    <i class="fa-solid fa-sliders" style="color:var(--gray-500);"></i>
+                                    <div>
+                                        <div class="tab-title" data-i18n="settings.tab.preferensi">Preferensi</div>
+                                        <div class="tab-desc" data-i18n="settings.tab.preferensi.desc">Bahasa dan tampilan</div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right tab-arrow"></i>
+                                </button>
+                            </div>
+
+                            <!-- Logout Button -->
+                            <div style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--gray-100);">
+                                <button class="sidebar-footer-btn btn-logout w-full" style="border-radius:var(--radius-md); justify-content:flex-start;" data-onclick="app.handleLogout()">
+                                    <i class="fa-solid fa-right-from-bracket"></i>
+                                    <span data-i18n="btn.keluarAkun">Keluar dari Akun</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT: Konten Tab Pengaturan -->
+                    <div id="settingsContent">
+
+                        <!-- TAB: Profil Saya -->
+                        <div id="settingsPanel-profil" class="card">
+                            <div class="card-header">
+                                <h2 class="card-title"><i class="fa-solid fa-user"></i> <span data-i18n="settings.profil.title">Profil Saya</span></h2>
+                                <p class="card-subtitle" data-i18n="settings.profil.subtitle">Kelola dan perbarui data informasi pribadi Anda</p>
+                            </div>
+                            <div class="card-body">
+                                <div style="display:flex; align-items:center; gap:1.25rem; margin-bottom:1.5rem; padding-bottom:1.25rem; border-bottom:1px solid var(--gray-100);">
+                                    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" style="width:72px; height:72px; border-radius:50%; object-fit:cover; border:3px solid var(--cyan-200);" alt="Foto Profil" id="settingsAvatar">
+                                    <div>
+                                        <div style="font-weight:700; font-size:1.05rem; color:var(--gray-900);" id="settingsDisplayName">BUDI SANTOSO</div>
+                                        <div style="font-size:0.8rem; color:var(--gray-500); margin-bottom:0.5rem;" id="settingsDisplayNik"></div>
+                                        <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+                                            <button type="button" id="fotoGantiBtn" class="btn btn-sm" style="font-size:0.75rem; padding:0.3rem 0.75rem; background:var(--gray-100); color:var(--gray-700); border-radius:var(--radius-sm);" data-onclick="app.pilihFoto()" data-i18n="settings.btn.gantiFoto">Ganti Foto</button>
+                                            <button type="button" id="fotoHapusBtn" class="btn btn-sm hidden" style="font-size:0.75rem; padding:0.3rem 0.75rem; background:transparent; color:var(--rose-500); border-radius:var(--radius-sm);" data-onclick="app.hapusFoto()" data-i18n="settings.btn.hapusFoto">Hapus Foto</button>
+                                        </div>
+                                        <input type="file" id="fotoInput" class="hidden" accept="image/jpeg,image/png,image/webp" data-onchange="app.fotoDipilih(this)">
+                                    </div>
+                                </div>
+                                <form class="form-grid" style="grid-template-columns:1fr 1fr;" data-onsubmit="app.handleSaveProfile(event)">
+                                    <div class="form-group">
+                                        <label class="form-label" data-i18n="form.nama">Nama Lengkap</label>
+                                        <input type="text" class="form-input" id="settingsNama">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" data-i18n="form.nik">NIK</label>
+                                        <input readonly type="text" class="form-input" id="settingsNik" maxlength="16" placeholder="Masukkan 16 digit NIK">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Email</label>
+                                        <input type="email" class="form-input" value="budi.santoso@gmail.com" id="settingsEmail">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" data-i18n="form.noHp">No. HP / WhatsApp</label>
+                                        <input type="tel" class="form-input" id="settingsNoHp">
+                                    </div>
+                                    <div class="form-group col-span-2">
+                                        <label class="form-label" data-i18n="form.alamat">Alamat Lengkap</label>
+                                        <textarea class="form-input" rows="2" id="settingsAlamat"></textarea>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Tempat Lahir</label>
+                                        <input type="text" class="form-input" id="settingsTempatLahir" maxlength="50" placeholder="Contoh: Samarinda">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Tanggal Lahir</label>
+                                        <input type="date" class="form-input" id="settingsTanggalLahir">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Jenis Kelamin</label>
+                                        <select class="form-input" id="settingsJenisKelamin">
+                                            <option value="">Pilih...</option>
+                                            <option value="Laki-laki">Laki-laki</option>
+                                            <option value="Perempuan">Perempuan</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Agama</label>
+                                        <select class="form-input" id="settingsAgama">
+                                            <option value="">Pilih...</option>
+                                            <option>Islam</option>
+                                            <option>Kristen</option>
+                                            <option>Katolik</option>
+                                            <option>Hindu</option>
+                                            <option>Buddha</option>
+                                            <option>Konghucu</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group col-span-2">
+                                        <label class="form-label">Pekerjaan</label>
+                                        <input type="text" class="form-input" id="settingsPekerjaan" maxlength="50" placeholder="Contoh: Wiraswasta">
+                                        <p class="text-xs text-slate-500 mt-1">Data diri ini dipakai untuk mengisi surat Anda secara otomatis. Pastikan sesuai KTP.</p>
+                                    </div>
+                                    <div class="form-group col-span-2" style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.85rem;">
+                                        <div>
+                                            <label class="form-label" data-i18n="form.rt">RT</label>
+                                            <input type="text" class="form-input" id="settingsRt" maxlength="5">
+                                        </div>
+                                        <div>
+                                            <label class="form-label" data-i18n="form.rw">RW</label>
+                                            <input type="text" class="form-input" id="settingsRw" maxlength="5">
+                                        </div>
+                                    </div>
+                                    <div class="form-group col-span-2" style="margin-top:0.75rem; margin-bottom:1.5rem;">
+                                        <button type="submit" class="btn btn-primary btn-lg w-full" style="padding:0.85rem 1.25rem;"><i class="fa-solid fa-floppy-disk"></i> <span data-i18n="settings.btn.simpan">Simpan Perubahan</span></button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- TAB: Keamanan -->
+                        <div id="settingsPanel-keamanan" class="card hidden">
+                            <div class="card-header">
+                                <h2 class="card-title"><i class="fa-solid fa-lock"></i> <span data-i18n="settings.keamanan.title">Keamanan</span></h2>
+                                <p class="card-subtitle" data-i18n="settings.keamanan.subtitle">Kelola password dan keamanan akun Anda</p>
+                            </div>
+                            <div class="card-body">
+                                <!-- Ubah Password -->
+                                <div style="margin-bottom:1.5rem; padding-bottom:1.5rem; border-bottom:1px solid var(--gray-100);">
+                                    <h3 style="font-size:0.9rem; font-weight:700; color:var(--gray-800); margin-bottom:1rem;"><span data-i18n="settings.pass.title">Ubah Password</span></h3>
+                                    <form data-onsubmit="app.handleChangePassword(event)">
+                                        <div class="form-group">
+                                            <label class="form-label" data-i18n="settings.pass.lama">Password Saat Ini</label>
+                                            <input type="password" class="form-input" placeholder="Masukkan password lama" id="settingsOldPassword">
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" data-i18n="settings.pass.baru">Password Baru</label>
+                                            <input type="password" class="form-input" placeholder="Minimal 8 karakter" id="settingsNewPassword">
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" data-i18n="settings.pass.konfirmasi">Konfirmasi Password Baru</label>
+                                            <input type="password" class="form-input" placeholder="Ulangi password baru" id="settingsConfirmPassword">
+                                        </div>
+                                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> <span data-i18n="settings.btn.perbarui_pass">Perbarui Password</span></button>
+                                    </form>
+                                </div>
+                                <!-- Verifikasi Akun -->
+                                <div style="margin-bottom:1.5rem; padding-bottom:1.5rem; border-bottom:1px solid var(--gray-100);">
+                                    <h3 style="font-size:0.9rem; font-weight:700; color:var(--gray-800); margin-bottom:0.5rem;"><i class="fa-solid fa-shield-halved" style="color:var(--cyan-600);"></i> Verifikasi Akun</h3>
+                                    <p style="font-size:0.8rem; color:var(--gray-500); margin-bottom:0.85rem;">Verifikasi identitas Anda untuk keamanan akun yang lebih tinggi.</p>
+                                    <div style="display:flex; align-items:center; gap:0.75rem; padding:0.75rem 1rem; background:var(--emerald-50, #ecfdf5); border-radius:var(--radius-md); border:1px solid #a7f3d0;">
+                                        <i class="fa-solid fa-circle-check" style="color:#10b981; font-size:1.25rem;"></i>
+                                        <div>
+                                            <div style="font-size:0.82rem; font-weight:700; color:#065f46;">Akun Terverifikasi NIK</div>
+                                            <div style="font-size:0.72rem; color:#059669;">NIK Anda telah terdaftar di database kependudukan Kecamatan Sanga-sanga.</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- Keluar dari Semua Perangkat -->
+                                <div>
+                                    <h3 style="font-size:0.9rem; font-weight:700; color:var(--gray-800); margin-bottom:0.5rem;">Keluar dari Semua Perangkat</h3>
+                                    <p style="font-size:0.8rem; color:var(--gray-500); margin-bottom:0.85rem;">Sesi login Anda di semua perangkat akan dihapus. Anda perlu login kembali.</p>
+                                    <button class="btn btn-sm" style="background:var(--rose-50, #fff1f2); color:var(--rose-600, #e11d48); border:1px solid var(--rose-200, #fecdd3);" data-onclick="app.handleLogout()">
+                                        <i class="fa-solid fa-right-from-bracket"></i> Keluar dari Semua Perangkat
+                                    </button>
+                                </div>
+                                <!-- Riwayat Keamanan -->
+                                <div style="margin-top:1.5rem; padding-top:1.5rem; border-top:1px solid var(--gray-100);">
+                                    <h3 style="font-size:0.9rem; font-weight:700; color:var(--gray-800); margin-bottom:0.5rem;"><i class="fa-solid fa-shield-halved text-cyan-600"></i> Riwayat Keamanan</h3>
+                                    <p style="font-size:0.8rem; color:var(--gray-500); margin-bottom:0.85rem;">Perangkat yang terakhir digunakan untuk login.</p>
+                                    <ul style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px;">
+                                        <li style="font-size:0.8rem; padding:8px 12px; border:1px solid var(--gray-200); border-radius:6px; display:flex; justify-content:space-between;">
+                                            <div><strong>Chrome - Windows</strong> (Perangkat Ini)</div>
+                                            <div class="text-xs text-gray-500">Hari ini, 09:25</div>
+                                        </li>
+                                        <li style="font-size:0.8rem; padding:8px 12px; border:1px solid var(--gray-200); border-radius:6px; display:flex; justify-content:space-between;">
+                                            <div><strong>Safari - iPhone</strong></div>
+                                            <div class="text-xs text-gray-500">Kemarin, 14:10</div>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB: Notifikasi -->
+                        <div id="settingsPanel-notifikasi" class="card hidden">
+                            <div class="card-header">
+                                <h2 class="card-title"><i class="fa-solid fa-bell"></i> Notifikasi</h2>
+                                <p class="card-subtitle">Atur kapan dan bagaimana Anda ingin diberitahu</p>
+                            </div>
+                            <div class="card-body">
+                                <div style="display:flex; flex-direction:column; gap:0;">
+                                    <div style="display:flex; align-items:center; justify-content:space-between; padding:1rem 0; border-bottom:1px solid var(--gray-100);">
+                                        <div>
+                                            <div style="font-size:0.875rem; font-weight:600; color:var(--gray-800);">Notifikasi Pengajuan</div>
+                                            <div style="font-size:0.75rem; color:var(--gray-500);">Notifikasi saat permohonan surat berhasil diajukan</div>
+                                        </div>
+                                        <label class="toggle-switch" style="position:relative; display:inline-block; width:44px; height:24px; flex-shrink:0;">
+                                            <input type="checkbox" checked id="notifPengajuan" style="opacity:0; width:0; height:0;">
+                                            <span data-onclick="this.parentNode.querySelector('input').click()" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:var(--cyan-600); border-radius:24px; transition:.3s;"><span style="position:absolute; content:''; height:18px; width:18px; left:3px; bottom:3px; background:white; border-radius:50%; transition:.3s; transform:translateX(20px);"></span></span>
+                                        </label>
+                                    </div>
+                                    <div style="display:flex; align-items:center; justify-content:space-between; padding:1rem 0; border-bottom:1px solid var(--gray-100);">
+                                        <div>
+                                            <div style="font-size:0.875rem; font-weight:600; color:var(--gray-800);">Notifikasi Surat Selesai</div>
+                                            <div style="font-size:0.75rem; color:var(--gray-500);">Notifikasi saat surat Anda telah selesai diterbitkan &amp; siap diunduh</div>
+                                        </div>
+                                        <label class="toggle-switch" style="position:relative; display:inline-block; width:44px; height:24px; flex-shrink:0;">
+                                            <input type="checkbox" checked id="notifSelesai" style="opacity:0; width:0; height:0;">
+                                            <span data-onclick="this.parentNode.querySelector('input').click()" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:var(--cyan-600); border-radius:24px; transition:.3s;"><span style="position:absolute; content:''; height:18px; width:18px; left:3px; bottom:3px; background:white; border-radius:50%; transition:.3s; transform:translateX(20px);"></span></span>
+                                        </label>
+                                    </div>
+                                    <div style="display:flex; align-items:center; justify-content:space-between; padding:1rem 0; border-bottom:1px solid var(--gray-100);">
+                                        <div>
+                                            <div style="font-size:0.875rem; font-weight:600; color:var(--gray-800);">Notifikasi Perubahan Status</div>
+                                            <div style="font-size:0.75rem; color:var(--gray-500);">Notifikasi setiap ada perubahan status permohonan Anda oleh admin</div>
+                                        </div>
+                                        <label class="toggle-switch" style="position:relative; display:inline-block; width:44px; height:24px; flex-shrink:0;">
+                                            <input type="checkbox" checked id="notifStatus" style="opacity:0; width:0; height:0;">
+                                            <span data-onclick="this.parentNode.querySelector('input').click()" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:var(--cyan-600); border-radius:24px; transition:.3s;"><span style="position:absolute; content:''; height:18px; width:18px; left:3px; bottom:3px; background:white; border-radius:50%; transition:.3s; transform:translateX(20px);"></span></span>
+                                        </label>
+                                    </div>
+                                    <!-- Integrasi WhatsApp / Email -->
+                                    <div style="display:flex; align-items:center; justify-content:space-between; padding:1rem 0; border-bottom:1px solid var(--gray-100);">
+                                        <div>
+                                            <div style="font-size:0.875rem; font-weight:600; color:var(--gray-800);"><i class="fa-brands fa-whatsapp" style="color: #25d366;"></i> Notifikasi WhatsApp</div>
+                                            <div style="font-size:0.75rem; color:var(--gray-500);">Terima update status pengajuan via pesan WhatsApp</div>
+                                        </div>
+                                        <label class="toggle-switch" style="position:relative; display:inline-block; width:44px; height:24px; flex-shrink:0;">
+                                            <input type="checkbox" checked id="notifWhatsapp" style="opacity:0; width:0; height:0;">
+                                            <span data-onclick="this.parentNode.querySelector('input').click()" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:var(--cyan-600); border-radius:24px; transition:.3s;"><span style="position:absolute; content:''; height:18px; width:18px; left:3px; bottom:3px; background:white; border-radius:50%; transition:.3s; transform:translateX(20px);"></span></span>
+                                        </label>
+                                    </div>
+                                    <div style="display:flex; align-items:center; justify-content:space-between; padding:1rem 0;">
+                                        <div>
+                                            <div style="font-size:0.875rem; font-weight:600; color:var(--gray-800);"><i class="fa-solid fa-envelope" style="color: #3b82f6;"></i> Notifikasi Email</div>
+                                            <div style="font-size:0.75rem; color:var(--gray-500);">Terima soft-file dokumen surat yang sudah selesai via Email</div>
+                                        </div>
+                                        <label class="toggle-switch" style="position:relative; display:inline-block; width:44px; height:24px; flex-shrink:0;">
+                                            <input type="checkbox" id="notifEmail" style="opacity:0; width:0; height:0;">
+                                            <span data-onclick="this.parentNode.querySelector('input').click()" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:var(--gray-300); border-radius:24px; transition:.3s;"><span style="position:absolute; content:''; height:18px; width:18px; left:3px; bottom:3px; background:white; border-radius:50%; transition:.3s;"></span></span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div style="margin-top:1.25rem;">
+                                    <button class="btn btn-primary btn-sm" data-onclick="app.showToast('Pengaturan notifikasi berhasil disimpan!', 'success')"><i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB: Preferensi -->
+                        <div id="settingsPanel-preferensi" class="card hidden">
+                            <div class="card-header">
+                                <h2 class="card-title"><i class="fa-solid fa-sliders"></i> <span data-i18n="settings.preferensi.title">Preferensi</span></h2>
+                                <p class="card-subtitle" data-i18n="settings.preferensi.subtitle">Sesuaikan tampilan dan pengalaman penggunaan aplikasi</p>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-group" style="margin-bottom:1.25rem;">
+                                    <label class="form-label"><i class="fa-solid fa-globe"></i> <span data-i18n="settings.lang.label">Bahasa</span></label>
+                                    <select class="form-input" id="settingsBahasa" data-onchange="app.applyLanguage(this.value)">
+                                        <option value="id" selected>🇮🇩 Bahasa Indonesia</option>
+                                        <option value="en">🇬🇧 English</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-bottom:1.5rem;">
+                                    <label class="form-label"><i class="fa-solid fa-moon"></i> <span data-i18n="settings.mode.label">Mode Tampilan</span></label>
+                                    <div style="display:flex; gap:0.75rem; margin-top:0.5rem;">
+                                        <button class="btn" id="modeTerang" data-onclick="app.setDisplayMode('light')" style="flex:1; background:var(--white); border:2px solid var(--cyan-400); color:var(--cyan-700); font-size:0.82rem;">
+                                            <i class="fa-solid fa-sun"></i> <span data-i18n="settings.mode.terang">Mode Terang</span>
+                                        </button>
+                                        <button class="btn" id="modeGelap" data-onclick="app.setDisplayMode('dark')" style="flex:1; background:var(--gray-100); border:2px solid var(--gray-200); color:var(--gray-600); font-size:0.82rem;">
+                                            <i class="fa-solid fa-moon"></i> <span data-i18n="settings.mode.gelap">Mode Gelap</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label"><i class="fa-solid fa-bell"></i> Pengaturan Notifikasi</label>
+                                    <select class="form-input" id="settingsNotifMode">
+                                        <option selected>Semua Notifikasi Aktif</option>
+                                        <option>Hanya Notifikasi Penting</option>
+                                        <option>Nonaktifkan Semua Notifikasi</option>
+                                    </select>
+                                </div>
+                                <div style="margin-top:1.25rem;">
+                                    <button class="btn btn-primary btn-sm" data-onclick="app.savePreferences()"><i class="fa-solid fa-floppy-disk"></i> <span data-i18n="settings.btn.simpan_preferensi">Simpan Preferensi</span></button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+

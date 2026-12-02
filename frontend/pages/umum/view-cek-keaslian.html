@@ -1,0 +1,38 @@
+<!-- ===== VIEW 7: CEK KEASLIAN SURAT (QR VALIDATOR / MANAJEMEN DOKUMEN) ===== -->
+            <section id="view-cek-keaslian" class="content-view">
+                <div class="guest-banner hidden" data-guest-only>
+                    <span><i class="fa-solid fa-circle-info"></i> <span data-i18n="qr.guestBanner">Anda melihat halaman publik. Masuk untuk mengajukan atau melacak surat.</span></span>
+                    <button type="button" class="btn btn-primary btn-sm" data-onclick="app.requireLogin()" data-i18n="qr.guestLogin">Masuk</button>
+                </div>
+                <div class="view-header">
+                    <div>
+                        <h1 class="view-title" data-i18n="qr.title">Manajemen Dokumen &amp; Validasi QR</h1>
+                        <p class="view-subtitle" data-i18n="qr.subtitle">Verifikasi keaslian dokumen surat resmi kecamatan Anda</p>
+                    </div>
+                </div>
+                <div class="qr-validator-wrapper">
+                    <div class="card qr-validator-card">
+                        <div class="card-body text-center">
+                            <div class="qr-header-icon">
+                                <i class="fa-solid fa-shield-halved"></i>
+                            </div>
+                            <h2 class="text-2xl font-bold mb-2" data-i18n="qr.box.title">Validasi Keaslian Surat Digital</h2>
+                            <p style="color:var(--gray-600); margin-bottom:1.5rem; font-size:0.875rem;" data-i18n="qr.box.desc">
+                                Masukkan kode QR hash atau nomor registrasi untuk memverifikasi keaslian dokumen surat.
+                            </p>
+                            <form id="qrValidateForm" class="qr-search-form" novalidate>
+                                <div class="form-group" style="margin-bottom:0.85rem;">
+                                    <input type="text" id="qrInputCode" class="form-input text-center"
+                                        style="font-size:1rem; letter-spacing:0.05em;"
+                                        placeholder="Contoh: SRT-202608-0012" data-i18n-placeholder="qr.box.placeholder" required>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-lg w-full">
+                                    <i class="fa-solid fa-magnifying-glass"></i> <span data-i18n="qr.box.btn">Cek Keaslian Dokumen</span>
+                                </button>
+                            </form>
+                            <div id="qrResultContainer" class="qr-result-container hidden"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+

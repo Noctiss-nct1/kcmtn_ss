@@ -1,0 +1,32 @@
+<!-- ===== BERANDA ADMIN: ringkasan pekerjaan ===== -->
+            <section id="view-admin-beranda" class="content-view">
+                <div class="ah-hero">
+                    <div>
+                        <div class="ah-hero-tag"><i class="fa-solid fa-user-shield"></i> Panel Admin Kecamatan</div>
+                        <h1 class="ah-hero-title" id="adminHomeGreeting">Selamat datang</h1>
+                        <p class="ah-hero-sub" id="adminHomeSub"></p>
+                    </div>
+                    <div class="ah-hero-actions">
+                        <button type="button" class="btn btn-hero-action" data-onclick="adminHome.goto('pending')">
+                            <i class="fa-solid fa-clipboard-check"></i> Buka Verifikasi
+                        </button>
+                    </div>
+                </div>
+
+                <div class="ah-stats" id="adminHomeStats"></div>
+
+                <div class="ah-cols">
+                    <section class="ah-card">
+                        <h2 class="ah-card-title"><i class="fa-solid fa-list-check"></i> Perlu tindakan <span class="ah-count" id="adminHomeQueueCount"></span></h2>
+                        <div id="adminHomeQueue"></div>
+                    </section>
+                    <section class="ah-card">
+                        <h2 class="ah-card-title"><i class="fa-solid fa-clock-rotate-left"></i> Aktivitas terakhir</h2>
+                        <div id="adminHomeRecent"></div>
+                        <div class="ah-links">
+                            <button type="button" class="btn btn-secondary btn-sm" data-onclick="app.navigateTo('admin-arsip')"><i class="fa-solid fa-box-archive"></i> Arsip surat</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-onclick="app.navigateTo('katalog')"><i class="fa-solid fa-file-lines"></i> Katalog layanan</button>
+                        </div>
+                    </section>
+                </div>
+            </section>

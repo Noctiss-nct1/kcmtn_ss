@@ -1,0 +1,47 @@
+<!-- ===== VIEW DETAIL LAYANAN (Bottom Left Mockup) ===== -->
+            <section id="view-detail-layanan" class="content-view">
+                <div class="detail-layanan-container">
+                    <button class="btn-back-link" data-onclick="app.navigateTo('dashboard')">
+                        <i class="fa-solid fa-arrow-left"></i> Kembali
+                    </button>
+                    
+                    <div class="card detail-service-card">
+                        <div class="card-body">
+                            <h1 class="detail-service-title" id="detailServiceTitle">Surat Keterangan Usaha</h1>
+                            
+                            <div class="detail-section-block">
+                                <h3 class="detail-section-heading">Deskripsi</h3>
+                                <p class="detail-section-text" id="detailServiceDesc">
+                                    Surat yang digunakan sebagai keterangan bahwa seseorang / badan usaha memiliki usaha yang beroperasi di wilayah Kecamatan Sanga-sanga.
+                                </p>
+                            </div>
+
+                            <!-- Estimasi Box -->
+                            <div class="est-process-badge" id="detailServiceEstBox">
+                                <div class="est-icon"><i class="fa-solid fa-briefcase"></i></div>
+                                <div>
+                                    <div class="est-label">Estimasi Proses</div>
+                                    <div class="est-value" id="detailServiceEstTime">1 - 2 Hari Kerja</div>
+                                </div>
+                            </div>
+
+                            <!-- Persyaratan Checklist -->
+                            <div class="detail-section-block">
+                                <h3 class="detail-section-heading">Persyaratan</h3>
+                                <ul class="req-checklist-ul" id="detailServiceReqList">
+                                    <li><i class="fa-solid fa-check text-green"></i> Fotokopi KTP</li>
+                                    <li><i class="fa-solid fa-check text-green"></i> Fotokopi KK</li>
+                                    <li><i class="fa-solid fa-check text-green"></i> Surat Pengantar RT/RW</li>
+                                    <li><i class="fa-solid fa-check text-green"></i> Foto tempat usaha</li>
+                                    <li><i class="fa-solid fa-check text-green"></i> Surat permohonan (jika ada)</li>
+                                </ul>
+                            </div>
+
+                            <button class="btn btn-primary btn-lg w-full btn-submit-detail" id="btnSubmitDetailService" data-onclick="app.startApplicationFromDetail()">
+                                Ajukan Surat Ini
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+

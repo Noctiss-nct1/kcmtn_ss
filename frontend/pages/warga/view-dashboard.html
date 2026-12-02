@@ -1,0 +1,142 @@
+<!-- ===== VIEW 1: BERANDA / DASHBOARD ===== -->
+            <section id="view-dashboard" class="content-view active">
+                
+                <!-- Welcome Hero Banner -->
+                <div class="hero-welcome-card">
+                    <div class="hero-welcome-content">
+                        <h2 class="hero-welcome-title">Selamat datang, <span id="welcomeUserName"></span> 👋</h2>
+                        <p class="hero-welcome-subtitle">Ajukan surat secara online dengan mudah, cepat, dan transparan.</p>
+                        <button class="btn btn-hero-action" data-onclick="app.navigateTo('katalog')">
+                            <i class="fa-solid fa-plus"></i> Ajukan Surat Sekarang
+                        </button>
+                    </div>
+                    <div class="hero-welcome-visual">
+                        <svg class="hero-building-svg" viewBox="0 0 460 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="230" cy="160" r="120" fill="rgba(255, 255, 255, 0.12)"/>
+                            <ellipse cx="230" cy="210" rx="160" ry="10" fill="rgba(255, 255, 255, 0.18)"/>
+                            
+                            <!-- Trees Left -->
+                            <rect x="55" y="165" width="5" height="25" rx="2.5" fill="#78350f"/>
+                            <circle cx="58" cy="155" r="18" fill="#10b981"/>
+                            <circle cx="53" cy="150" r="13" fill="#34d399"/>
+                            
+                            <rect x="85" y="172" width="4" height="20" rx="2" fill="#78350f"/>
+                            <ellipse cx="87" cy="163" rx="13" ry="16" fill="#059669"/>
+                            <ellipse cx="85" cy="160" rx="10" ry="12" fill="#10b981"/>
+                            
+                            <!-- Trees Right -->
+                            <rect x="395" y="165" width="5" height="25" rx="2.5" fill="#78350f"/>
+                            <circle cx="398" cy="155" r="18" fill="#10b981"/>
+                            <circle cx="403" cy="150" r="13" fill="#34d399"/>
+
+                            <rect x="365" y="172" width="4" height="20" rx="2" fill="#78350f"/>
+                            <ellipse cx="367" cy="163" rx="13" ry="16" fill="#059669"/>
+                            <ellipse cx="369" cy="160" rx="10" ry="12" fill="#10b981"/>
+                            
+                            <!-- Distant modern buildings -->
+                            <rect x="110" y="110" width="38" height="85" rx="3" fill="rgba(255, 255, 255, 0.25)"/>
+                            <rect x="116" y="118" width="7" height="10" rx="1" fill="#ffffff" opacity="0.9"/>
+                            <rect x="130" y="118" width="7" height="10" rx="1" fill="#ffffff" opacity="0.9"/>
+                            <rect x="116" y="135" width="7" height="10" rx="1" fill="#ffffff" opacity="0.9"/>
+                            <rect x="130" y="135" width="7" height="10" rx="1" fill="#ffffff" opacity="0.9"/>
+                            
+                            <rect x="305" y="105" width="42" height="90" rx="3" fill="rgba(255, 255, 255, 0.25)"/>
+                            <rect x="313" y="115" width="8" height="11" rx="1" fill="#ffffff" opacity="0.9"/>
+                            <rect x="330" y="115" width="8" height="11" rx="1" fill="#ffffff" opacity="0.9"/>
+                            <rect x="313" y="133" width="8" height="11" rx="1" fill="#ffffff" opacity="0.9"/>
+                            <rect x="330" y="133" width="8" height="11" rx="1" fill="#ffffff" opacity="0.9"/>
+
+                            <!-- Main Office Building (Kecamatan) -->
+                            <rect x="145" y="190" width="165" height="14" rx="3" fill="#ffffff" opacity="0.9"/>
+                            <rect x="155" y="185" width="145" height="6" rx="2" fill="#f8fafc"/>
+                            
+                            <!-- Main building body -->
+                            <rect x="160" y="90" width="135" height="98" rx="5" fill="#0891b2"/>
+                            <rect x="168" y="98" width="119" height="90" rx="3" fill="#06b6d4"/>
+                            
+                            <!-- Signboard "KANTOR KECAMATAN" -->
+                            <rect x="166" y="95" width="123" height="18" rx="3" fill="#0e7490"/>
+                            <text x="227" y="107" font-family="'Plus Jakarta Sans', sans-serif" font-size="7.5" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="1">KANTOR KECAMATAN</text>
+                            
+                            <!-- Columns / Pillars -->
+                            <rect x="178" y="118" width="10" height="68" rx="2" fill="#ffffff"/>
+                            <rect x="202" y="118" width="10" height="68" rx="2" fill="#ffffff"/>
+                            <rect x="242" y="118" width="10" height="68" rx="2" fill="#ffffff"/>
+                            <rect x="266" y="118" width="10" height="68" rx="2" fill="#ffffff"/>
+                            
+                            <!-- Glass entrance door -->
+                            <rect x="218" y="148" width="18" height="38" rx="2" fill="#164e63"/>
+                            <rect x="220" y="150" width="14" height="36" rx="1" fill="#a5f3fc" opacity="0.95"/>
+                            <line x1="227" y1="150" x2="227" y2="186" stroke="#164e63" stroke-width="1"/>
+                            
+                            <!-- Windows between pillars -->
+                            <rect x="190" y="126" width="9" height="18" rx="2" fill="#cffafe"/>
+                            <rect x="254" y="126" width="9" height="18" rx="2" fill="#cffafe"/>
+                            <rect x="190" y="152" width="9" height="22" rx="2" fill="#cffafe"/>
+                            <rect x="254" y="152" width="9" height="22" rx="2" fill="#cffafe"/>
+
+                            <!-- Pediment / Roof Accent -->
+                            <polygon points="155,90 227,68 300,90" fill="#0e7490"/>
+                            <polygon points="163,90 227,72 292,90" fill="#0891b2"/>
+                            <circle cx="227" cy="83" r="3.5" fill="#fbbf24"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Mobile Only: Menu Utama 2x3 Grid (matching Mockup Screen 1) -->
+                <div class="mobile-menu-section mobile-only">
+                    <h2 class="section-title mb-3">Menu Utama</h2>
+                    <div class="mobile-menu-grid">
+                        <div class="mobile-menu-card" data-onclick="app.navigateTo('katalog')">
+                            <div class="mobile-menu-icon bg-purple-soft">
+                                <i class="fa-solid fa-file-lines text-purple"></i>
+                            </div>
+                            <span class="mobile-menu-label">Layanan Surat</span>
+                        </div>
+                        <div class="mobile-menu-card" data-onclick="app.navigateTo('surat-saya')">
+                            <div class="mobile-menu-icon bg-green-soft">
+                                <i class="fa-solid fa-folder-open text-green"></i>
+                            </div>
+                            <span class="mobile-menu-label">Pengajuan Saya</span>
+                        </div>
+                        <div class="mobile-menu-card" data-onclick="app.navigateTo('informasi')">
+                            <div class="mobile-menu-icon bg-teal-soft">
+                                <i class="fa-solid fa-circle-info text-teal"></i>
+                            </div>
+                            <span class="mobile-menu-label">Informasi</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mobile Only: Pengajuan Terbaru List (matching Mockup Screen 1) -->
+                <div class="mobile-recent-section mobile-only">
+                    <div class="section-header-row">
+                        <h2 class="section-title">Pengajuan Terbaru</h2>
+                        <a href="#surat-saya" class="link-see-all" data-onclick="app.navigateTo('surat-saya')">
+                            Lihat Semua
+                        </a>
+                    </div>
+                    <div class="applications-clean-list" id="dashboardRecentAppsList">
+                        <!-- Populated dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- Layanan Kecamatan Section (Desktop Grid) -->
+                <div class="services-section desktop-only">
+                    <div class="section-header-row">
+                        <div>
+                            <h2 class="section-title">Layanan Kecamatan</h2>
+                            <p class="section-subtitle">Pilih layanan yang ingin Anda ajukan</p>
+                        </div>
+                        <a href="#katalog" class="link-see-all" data-onclick="app.navigateTo('katalog')">
+                            Lihat semua layanan <i class="fa-solid fa-arrow-right"></i>
+                        </a>
+                    </div>
+
+                                        <!-- 8 Service Cards Grid (matching mockup) -->
+                    <div class="services-grid" id="homeServicesGrid">
+                        <!-- Populated dynamically via JS -->
+                    </div>
+                </div>
+            </section>
+

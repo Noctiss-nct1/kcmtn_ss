@@ -1,0 +1,106 @@
+<!-- ===== VIEW 3: FORM PENGAJUAN BARU (3-STEP WIZARD MATCHING MOCKUP) ===== -->
+            <section id="view-pengajuan-baru" class="content-view">
+                <div class="wizard-container-box">
+                    <button class="btn-back-link" data-onclick="app.navigateTo('dashboard')">
+                        <i class="fa-solid fa-arrow-left"></i> Kembali
+                    </button>
+
+                    <div class="wizard-header-title-wrap">
+                        <h1 class="view-title" id="wizardTitle">Pengajuan Surat Keterangan Usaha</h1>
+                    </div>
+
+                    <!-- 3-Step Stepper -->
+                    <div class="stepper-wrapper-compact">
+                        <div class="stepper-item-compact active" data-step="1" id="stepIndicator1">
+                            <div class="step-num-circle">1</div>
+                            <span class="step-txt-label">Data Pemohon</span>
+                        </div>
+                        <div class="stepper-line"></div>
+                        <div class="stepper-item-compact" data-step="2" id="stepIndicator2">
+                            <div class="step-num-circle">2</div>
+                            <span class="step-txt-label">Upload Berkas</span>
+                        </div>
+                        <div class="stepper-line"></div>
+                        <div class="stepper-item-compact" data-step="3" id="stepIndicator3">
+                            <div class="step-num-circle">3</div>
+                            <span class="step-txt-label">Review</span>
+                        </div>
+                    </div>
+
+                    <div class="card wizard-card-clean">
+                        <div class="card-body">
+                            <form id="pengajuanWizardForm">
+
+                                <!-- STEP 1: DATA PEMOHON & DETAIL FORM -->
+                                <div class="wizard-step-pane active" id="stepPane1">
+                                    <div class="pane-header-flex">
+                                        <h3 class="pane-title"><i class="fa-solid fa-id-card text-blue"></i> Data Pemohon</h3>
+                                        <button type="button" class="btn btn-sm btn-secondary" id="autoFillProfileBtn">
+                                            <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-fill Profil
+                                        </button>
+                                    </div>
+                                    <div class="form-grid">
+                                        <div class="form-group col-span-2">
+                                            <label class="form-label" for="pemohonNama">Nama Lengkap <span class="required">*</span></label>
+                                            <input type="text" id="pemohonNama" class="form-input" readonly required>
+                                        </div>
+                                        <div class="form-group col-span-2">
+                                            <label class="form-label" for="pemohonNik">NIK <span class="required">*</span></label>
+                                            <input type="text" id="pemohonNik" class="form-input" maxlength="16" readonly required>
+                                        </div>
+                                        <div class="form-group col-span-2">
+                                            <label class="form-label" for="pemohonNoHp">No. Telepon / WhatsApp <span class="required">*</span></label>
+                                            <input type="tel" id="pemohonNoHp" class="form-input" placeholder="081234567890" required>
+                                        </div>
+                                        <div class="form-group col-span-2">
+                                            <label class="form-label" for="pemohonAlamat">Alamat Lengkap KTP <span class="required">*</span></label>
+                                            <input type="text" id="pemohonAlamat" class="form-input" placeholder="Jl. Merdeka No. 10, Kec. Sanga-sanga" required>
+                                        </div>
+                                    </div>
+
+                                    <!-- Dynamic fields for selected letter -->
+                                    <div class="dynamic-fields-divider"></div>
+                                    <div class="pane-header-flex">
+                                        <h3 class="pane-title"><i class="fa-solid fa-file-pen text-blue"></i> Data Tambahan Permohonan</h3>
+                                    </div>
+                                    <div id="dynamicLetterFields"></div>
+                                </div>
+
+                                <!-- STEP 2: UPLOAD BERKAS -->
+                                <div class="wizard-step-pane" id="stepPane2">
+                                    <h3 class="pane-title"><i class="fa-solid fa-cloud-arrow-up text-blue"></i> Upload Berkas Persyaratan</h3>
+                                    <p class="pane-desc">Unggah dokumen persyaratan resmi Anda (Format: JPG, PNG, atau PDF. Maks. 2MB per file).</p>
+                                    <div class="upload-requirements-list" id="uploadRequirementsList"></div>
+                                </div>
+
+                                <!-- STEP 3: REVIEW / KONFIRMASI -->
+                                <div class="wizard-step-pane" id="stepPane3">
+                                    <h3 class="pane-title"><i class="fa-solid fa-clipboard-check text-green"></i> Review &amp; Konfirmasi Pengajuan</h3>
+                                    <div class="confirmation-summary-box" id="confirmationSummary"></div>
+                                    <div class="agreement-checkbox">
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="agreeCheckbox" required>
+                                            <span>Saya menyatakan bahwa data dan berkas yang saya unggah adalah <strong>BENAR</strong> dan <strong>SAH</strong> secara hukum.</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <!-- Stepper Action Buttons -->
+                                <div class="wizard-actions-footer">
+                                    <button type="button" class="btn btn-secondary" id="wizardPrevBtn" disabled>
+                                        <i class="fa-solid fa-arrow-left"></i> Sebelumnya
+                                    </button>
+                                    <button type="button" class="btn btn-primary" id="wizardNextBtn">
+                                        Selanjutnya: Upload Berkas <i class="fa-solid fa-arrow-right"></i>
+                                    </button>
+                                    <button type="submit" class="btn btn-success hidden" id="wizardSubmitBtn">
+                                        <i class="fa-solid fa-paper-plane"></i> Kirim Permohonan
+                                    </button>
+                                </div>
+
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </section>
+

@@ -1,0 +1,45 @@
+<!-- ===== VIEW 2: KATALOG LAYANAN SURAT ===== -->
+            <section id="view-katalog" class="content-view">
+                <div class="view-header">
+                    <div>
+                        <h1 class="view-title">Katalog Layanan Surat Online</h1>
+                        <p class="view-subtitle">Daftar lengkap surat keterangan dan perizinan administrasi kecamatan</p>
+                    </div>
+                    <div class="search-box fl-wrap">
+                        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                        <input type="text" id="katalogSearchInput" class="form-input fl-input" placeholder=" " autocomplete="off">
+                        <label class="fl-label" for="katalogSearchInput" data-i18n="katalog.search.placeholder">Cari jenis surat</label>
+                    </div>
+                </div>
+                <div class="kc-toolbar">
+                    <div class="kc-filter" id="katalogFilter" role="group" aria-label="Filter kategori"></div>
+                    <div class="kc-tools">
+                        <div class="kc-tool">
+                            <label class="kc-tool-label" for="katalogWaktu" data-i18n="katalog.waktu.label">Estimasi selesai</label>
+                            <select id="katalogWaktu" class="form-select" data-onchange="catalogComponent.setWaktu(this.value)">
+                                <option value="" data-i18n="katalog.waktu.semua">Semua</option>
+                                <option value="1" data-i18n="katalog.waktu.1">1 hari kerja</option>
+                                <option value="3" data-i18n="katalog.waktu.3">Sampai 3 hari kerja</option>
+                                <option value="lama" data-i18n="katalog.waktu.lama">Lebih dari 3 hari kerja</option>
+                            </select>
+                        </div>
+                        <div class="kc-tool">
+                            <label class="kc-tool-label" for="katalogUrut" data-i18n="katalog.urut.label">Urutkan</label>
+                            <select id="katalogUrut" class="form-select" data-onchange="catalogComponent.setUrut(this.value)">
+                                <option value="" data-i18n="katalog.urut.bawaan">Bawaan</option>
+                                <option value="nama" data-i18n="katalog.urut.nama">Nama A-Z</option>
+                                <option value="cepat" data-i18n="katalog.urut.cepat">Tercepat selesai</option>
+                                <option value="syarat" data-i18n="katalog.urut.syarat">Syarat paling sedikit</option>
+                            </select>
+                        </div>
+                        <button type="button" id="katalogReset" class="kc-reset hidden" data-onclick="catalogComponent.resetFilter()">
+                            <i class="fa-solid fa-rotate-left"></i> <span data-i18n="katalog.reset">Reset filter</span>
+                        </button>
+                        <div class="kc-count" id="katalogCount" aria-live="polite"></div>
+                    </div>
+                </div>
+                <div class="kc-grid" id="fullCatalogGrid">
+                    <!-- Diisi oleh js/umum/catalog.js -->
+                </div>
+            </section>
+

@@ -1,0 +1,1398 @@
+/**
+ * E-SURAT KECAMATAN - MAIN APPLICATION COORDINATOR
+ * TRANSLATIONS moved to js/core/translations.js
+ */
+
+class App {
+    constructor() {
+        this.currentView = 'dashboard';
+        this.currentRole = store.currentRole;
+
+        this.init();
+    }
+
+
+    renderHomeServices() {
+        const grid = document.getElementById('homeServicesGrid');
+        if (!grid) return;
+
+        const types = store.letterTypes.slice(0, 8);
+        let html = '';
+
+        types.forEach(type => {
+            html += `
+                <div class="service-card" data-onclick="app.showLetterDetail('${type.id}')">
+                    <div class="service-card-top">
+                        <div class="service-icon-box bg-${type.badgeColor}-soft">
+                            <i class="fa-solid ${type.icon} text-${type.badgeColor}"></i>
+                        </div>
+                        <div class="service-info">
+                            <h3 class="service-title">${type.title}</h3>
+                            <p class="service-desc">${type.description}</p>
+                        </div>
+                    </div>
+                    <div class="service-card-bottom">
+                        <span class="service-link" data-i18n="katalog.btn.ajukan">Ajukan <i class="fa-solid fa-arrow-right"></i></span>
+                    </div>
+                </div>
+            `;
+        });
+
+        grid.innerHTML = html;
+        this.applyLanguage(this.language || 'id', false);
+    }
+
+    init() {
+        this.renderHomeServices();
+        this.bindNavigation();
+        this.bindRoleSwitcher();
+        this.bindQuickTrack();
+        this.bindMobileSidebar();
+        this.bindLoginUX();
+        this.syncUserToFormInputs();
+        this.updateRoleUI();
+        this.updateStatsUI();
+
+        // Apply saved theme & language on load (no toast on init)
+        this.applyTheme(store.theme, false);
+        this.applyLanguage(store.language, false);
+
+        // Pastikan web dibuka lewat server aplikasi; jika tidak, beri tahu alamat yang benar
+        this.checkServer();
+        window.addEventListener('resize', () => { const b = document.getElementById('serverBanner'); if (b && !b.classList.contains('hidden')) document.body.style.setProperty('--banner-h', b.offsetHeight + 'px'); });
+        window.addEventListener('focus', () => { const b = document.getElementById('serverBanner'); if (b && !b.classList.contains('hidden')) this.checkServer(); });
+
+        // ALWAYS REQUIRE LOGIN FIRST IF NOT LOGGED IN
+        const isPublicHash = window.location.hash.replace('#', '').startsWith('cek-keaslian');
+        if (!store.isLoggedIn) {
+            if (!isPublicHash) this.requireLogin();
+        } else {
+            this.refreshProfileFromServer();
+        }
+
+        // Tautan reset password dari email: tampilkan form password baru (di atas layar login)
+        this.openResetFromHash();
+
+        // Handle hash navigation
+        window.addEventListener('hashchange', () => this.handleHashChange());
+        this.handleHashChange();
+
+        // Close profile dropdown on outside click
+        document.addEventListener('click', (e) => {
+            const wrap = document.getElementById('userProfileChipWrap');
+            if (wrap && !wrap.contains(e.target)) {
+                this.closeProfileDropdown();
+            }
+        });
+
+        // Start Universal Real-Time Cloud Synchronization Loop (Mobile + Desktop Sync)
+        this.startGlobalRealtimeSync();
+
+        // Alamat situs resmi untuk QR pada surat
+        window.api.getPublicConfig().then(c => { window.ESURAT_PUBLIC_URL = c.publicUrl || ''; }).catch(() => { });
+    }
+
+    bindNavigation() {
+        const navLinks = document.querySelectorAll('.nav-item, .mobile-bottom-nav-item, [data-view]');
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                const targetView = link.getAttribute('data-view') || link.getAttribute('href')?.replace('#', '');
+                if (targetView) {
+                    e.preventDefault();
+                    this.navigateTo(targetView);
+                }
+            });
+        });
+    }
+
+    navigateTo(viewId, params = {}) {
+        // Selain "Cek Keaslian" (publik), semua halaman butuh login.
+        if (!store.isLoggedIn && viewId !== 'cek-keaslian') {
+            this.requireLogin();
+            return;
+        }
+        // Halaman admin hanya untuk akun admin (server tetap memvalidasi setiap request).
+        if ((viewId === 'admin-verifikasi' || viewId === 'admin-arsip') && this.currentRole !== 'admin') {
+            viewId = 'dashboard';
+        }
+
+        // Beranda admin berbeda dari beranda warga; alamat (#dashboard) dan penanda menu tetap "dashboard"
+        const navId = viewId;
+        if (viewId === 'dashboard' && this.currentRole === 'admin') viewId = 'admin-beranda';
+        if (viewId === 'admin-beranda' && this.currentRole !== 'admin') viewId = 'dashboard';
+
+        const views = document.querySelectorAll('.content-view');
+        const navItems = document.querySelectorAll('.nav-item, .mobile-bottom-nav-item');
+
+        views.forEach(v => v.classList.remove('active'));
+        navItems.forEach(n => n.classList.remove('active'));
+
+        const targetViewEl = document.getElementById(`view-${viewId}`);
+        const activeNavEls = document.querySelectorAll(`[data-view="${navId}"]`);
+
+        if (targetViewEl) {
+            targetViewEl.classList.add('active');
+            this.currentView = viewId;
+            window.location.hash = navId;
+        }
+
+        activeNavEls.forEach(el => el.classList.add('active'));
+
+        this.closeMobileSidebar();
+        this.updateStatsUI();
+
+        if (viewId === 'surat-saya' && window.trackingComponent) {
+            if (this.currentRole === 'admin') {
+                window.trackingComponent.loadAllAppsAndRender();
+            } else {
+                window.trackingComponent.renderUserRequests();
+            }
+        } else if (viewId === 'dashboard' && window.trackingComponent) {
+            window.trackingComponent.renderDashboardRecent();
+        } else if (viewId === 'admin-beranda' && window.adminHome) {
+            window.adminHome.render();
+        } else if (viewId === 'admin-verifikasi' && window.adminComponent) {
+            window.adminComponent.renderAdminTable();
+        } else if (viewId === 'admin-arsip' && window.adminComponent) {
+            window.adminComponent.renderArsipTable();
+        } else if (viewId === 'pengaturan') {
+            this.updateRoleUI();
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    handleHashChange() {
+        const raw = window.location.hash.replace('#', '');
+        if (!raw) return;
+        const [view, query] = raw.split('?');
+        const code = query ? new URLSearchParams(query).get('kode') : null;
+        this.navigateTo(view);
+        if (code && view === 'cek-keaslian' && typeof qrValidatorComponent !== 'undefined' && qrValidatorComponent) {
+            qrValidatorComponent.validateCode(code);
+        }
+    }
+
+    bindRoleSwitcher() {
+        const citizenBtn = document.getElementById('roleCitizenBtn');
+        const adminBtn = document.getElementById('roleAdminBtn');
+
+        if (citizenBtn) {
+            citizenBtn.addEventListener('click', () => this.switchRole('citizen'));
+        }
+        if (adminBtn) {
+            adminBtn.addEventListener('click', () => this.switchRole('admin'));
+        }
+    }
+
+    switchRole(role) {
+        // Peran ditentukan oleh akun yang login (token), bukan oleh tombol di UI.
+        const authRole = (store.tokenPayload() || {}).role;
+        if (!authRole || role !== authRole) return;
+        this.currentRole = role;
+        store.setRole(role);
+        this.updateRoleUI();
+
+        if (role === 'admin') {
+            this.showToast('Mode Peran beralih ke: ADMIN KECAMATAN', 'warning');
+            this.navigateTo('dashboard');
+        } else {
+            this.showToast('Mode Peran beralih ke: WARGA / PEMOHON', 'info');
+            this.navigateTo('dashboard');
+        }
+
+        // Trigger immediate sync on role change
+        if (this.triggerRealtimeSync) {
+            this.triggerRealtimeSync();
+        }
+    }
+
+    // ---- Universal Real-Time Cloud Sync (Every 4 seconds for all devices) ----
+    startGlobalRealtimeSync() {
+        if (this._globalRealtimeInterval) {
+            clearInterval(this._globalRealtimeInterval);
+        }
+
+        this.triggerRealtimeSync = async () => {
+            try {
+                if (!store.isLoggedIn || document.hidden) return;
+                if (this.currentRole === 'admin') {
+                    if (window.adminComponent) {
+                        await window.adminComponent.loadAndRender();
+                    }
+                    if (this.currentView === 'surat-saya' && window.trackingComponent) {
+                        await window.trackingComponent.loadAllAppsAndRender();
+                    }
+                } else {
+                    if (window.trackingComponent) {
+                        await window.trackingComponent.loadAndRender();
+                    }
+                }
+                this.updateStatsUI();
+            } catch (e) {
+                console.warn('Realtime sync tick error:', e.message);
+            }
+        };
+
+        // Jalankan sekali di awal, lalu tiap 10 detik
+        setTimeout(() => this.triggerRealtimeSync(), 500);
+        this._globalRealtimeInterval = setInterval(() => this.triggerRealtimeSync(), 10000);
+    }
+
+    // Avatar berisi inisial nama (SVG data-URI) — menggantikan foto stok yang sama untuk semua pengguna.
+    makeAvatar(name) {
+        const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+        const initials = ((parts[0] || '?')[0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#16a34a"/>`
+            + `<text x="50%" y="50%" dy=".35em" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="84" font-weight="700" fill="#ffffff">${esc(initials)}</text></svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    // Menu bawah (ponsel): warga =Beranda/Layanan/Ajukan/Pengajuan/Profil, admin = Beranda/Verifikasi/Arsip/Pengajuan/Profil
+    updateMobileNav() {
+        const items = document.querySelectorAll('.mobile-bottom-nav .mobile-bottom-nav-item');
+        if (items.length < 3) return;
+        const isAdmin = this.currentRole === 'admin';
+        const cfg = isAdmin
+            ? [{ view: 'admin-verifikasi', label: 'Verifikasi', icon: 'fa-clipboard-check' }, { view: 'admin-arsip', label: 'Arsip', icon: 'fa-box-archive' }]
+            : [{ view: 'katalog', label: 'Layanan', icon: 'fa-file-lines' }, { view: 'pengajuan-baru', label: 'Ajukan', icon: 'fa-plus' }];
+        [items[1], items[2]].forEach((el, i) => {
+            el.setAttribute('data-view', cfg[i].view);
+            el.setAttribute('href', '#' + cfg[i].view);
+            const span = el.querySelector('span');
+            if (span) span.textContent = cfg[i].label;
+            const icon = el.querySelector('i');
+            if (icon) icon.className = 'fa-solid ' + cfg[i].icon;
+        });
+
+        // item ke-4: warga = Pengajuan, admin = Notifikasi (daftar pengajuan admin sudah ada di Verifikasi)
+        const n3 = items[3];
+        if (n3) {
+            const span = n3.querySelector('span'), icon = n3.querySelector('i');
+            if (isAdmin) {
+                n3.removeAttribute('data-view');
+                n3.setAttribute('href', '#');
+                n3.setAttribute('data-notif', '1');
+                n3.setAttribute('data-onclick', 'notifComponent.bukaDaftar()');
+                if (span) span.textContent = 'Notifikasi';
+                if (icon) icon.className = 'fa-solid fa-bell';
+            } else {
+                n3.setAttribute('data-view', 'surat-saya');
+                n3.setAttribute('href', '#surat-saya');
+                n3.removeAttribute('data-notif');
+                n3.removeAttribute('data-onclick');
+                n3.removeAttribute('data-badge');
+                if (span) span.textContent = 'Pengajuan';
+                if (icon) icon.className = 'fa-solid fa-clipboard-list';
+            }
+        }
+    }
+
+    // Elemen ber-atribut data-role-only="citizen|admin" hanya tampil untuk peran tersebut (menu samping)
+    applyRoleVisibility() {
+        const role = this.currentRole === 'admin' ? 'admin' : 'citizen';
+        document.querySelectorAll('[data-role-only]').forEach(el => el.classList.toggle('hidden', el.dataset.roleOnly !== role));
+        document.querySelectorAll('[data-guest-only]').forEach(el => el.classList.toggle('hidden', !!store.isLoggedIn));
+    }
+
+    updateRoleUI() {
+        this.updateMobileNav();
+        this.applyRoleVisibility();
+        this._tampilkanTombolFoto();
+        if (window.catalogComponent) window.catalogComponent.render(); // tombol "Ajukan" hanya untuk warga
+        if (window.notifComponent) window.notifComponent.refresh();     // notifikasi mengikuti peran/akun
+        const citizenBtn = document.getElementById('roleCitizenBtn');
+        const adminBtn = document.getElementById('roleAdminBtn');
+        const adminSection = document.getElementById('adminSidebarSection');
+        const roleSwitcher = document.querySelector('.dropdown-item-role');
+        if (roleSwitcher) roleSwitcher.style.display = 'none';
+
+        // Topbar Chip & Dropdown elements
+        const headerName = document.getElementById('headerUserName');
+        const headerRole = document.getElementById('headerUserRole');
+        const headerAvatar = document.getElementById('headerUserAvatar');
+        const dropdownName = document.getElementById('dropdownUserName');
+        const dropdownNik = document.getElementById('dropdownUserNik');
+        const welcomeName = document.getElementById('welcomeUserName');
+
+        // Sidebar elements (if present)
+        const sidebarName = document.getElementById('sidebarUserName');
+        const sidebarNik = document.getElementById('sidebarUserNik');
+        const sidebarAvatar = document.getElementById('sidebarAvatar');
+
+        // Settings / Profile page elements
+        const settingsDisplayName = document.getElementById('settingsDisplayName');
+        const settingsDisplayNik = document.getElementById('settingsDisplayNik');
+        const settingsAvatar = document.getElementById('settingsAvatar');
+        const settingsNama = document.getElementById('settingsNama');
+        const settingsNik = document.getElementById('settingsNik');
+        const settingsEmail = document.getElementById('settingsEmail');
+        const settingsNoHp = document.getElementById('settingsNoHp');
+        const settingsAlamat = document.getElementById('settingsAlamat');
+        const settingsRt = document.getElementById('settingsRt');
+        const settingsRw = document.getElementById('settingsRw');
+        const settingsNikLabel = document.querySelector('#settingsPanel-profil label[data-i18n="form.nik"]');
+
+        // Update nav label for surat-saya
+        const navSuratSayaLabel = document.getElementById('navSuratSayaLabel');
+        const suratSayaViewTitle = document.getElementById('suratSayaViewTitle');
+        const suratSayaViewSubtitle = document.getElementById('suratSayaViewSubtitle');
+        const mobileNavSuratLabel = document.querySelector('#mobileBottomNav [data-view="surat-saya"] span');
+
+        if (this.currentRole === 'admin') {
+            if (navSuratSayaLabel) navSuratSayaLabel.innerText = 'Pengajuan Warga';
+            if (suratSayaViewTitle) suratSayaViewTitle.innerText = 'Pengajuan Warga';
+            if (suratSayaViewSubtitle) suratSayaViewSubtitle.innerText = 'Daftar semua pengajuan surat dari seluruh warga.';
+            if (mobileNavSuratLabel) mobileNavSuratLabel.innerText = 'Pengajuan Warga';
+            if (citizenBtn) citizenBtn.classList.remove('active');
+            if (adminBtn) adminBtn.classList.add('active');
+            if (adminSection) adminSection.classList.remove('hidden');
+
+            const adminName = (store.adminUser && store.adminUser.nama) ? store.adminUser.nama : 'Admin';
+            const adminNip = (store.adminUser && store.adminUser.nip) ? store.adminUser.nip : '-';
+            const adminAvatarUrl = (store.adminUser && store.adminUser.foto) || this.makeAvatar(adminName);
+            const adminEmail = (store.adminUser && store.adminUser.email) ? store.adminUser.email : '';
+            const adminNoHp = (store.adminUser && store.adminUser.noHp) ? store.adminUser.noHp : '';
+            const adminAlamat = (store.adminUser && store.adminUser.alamat) ? store.adminUser.alamat : '';
+
+            if (headerName) headerName.innerText = adminName;
+            if (headerRole) headerRole.innerText = 'Admin Kecamatan';
+            if (headerAvatar) headerAvatar.src = adminAvatarUrl;
+            if (dropdownName) dropdownName.innerText = adminName;
+            if (dropdownNik) dropdownNik.innerText = `NIP ${adminNip}`;
+            if (welcomeName) welcomeName.innerText = adminName;
+
+            if (sidebarName) sidebarName.innerText = adminName.toUpperCase();
+            if (sidebarNik) sidebarNik.innerText = `NIP ${adminNip}`;
+            if (sidebarAvatar) sidebarAvatar.src = adminAvatarUrl;
+
+            // Update Settings / Profil Saya page for Admin
+            if (settingsDisplayName) settingsDisplayName.innerText = adminName.toUpperCase();
+            if (settingsDisplayNik) settingsDisplayNik.innerText = `NIP ${adminNip}`;
+            if (settingsAvatar) settingsAvatar.src = adminAvatarUrl;
+            if (settingsNama) settingsNama.value = adminName;
+            if (settingsNik) {
+                settingsNik.value = adminNip;
+                settingsNik.placeholder = 'Masukkan NIP Admin';
+            }
+            if (settingsNikLabel) settingsNikLabel.innerText = 'NIP (Nomor Induk Pegawai)';
+            if (settingsEmail) settingsEmail.value = adminEmail;
+            if (settingsNoHp) settingsNoHp.value = adminNoHp;
+            if (settingsAlamat) settingsAlamat.value = adminAlamat;
+            if (settingsRt) settingsRt.value = '-';
+            if (settingsRw) settingsRw.value = '-';
+        } else {
+            if (navSuratSayaLabel) navSuratSayaLabel.innerText = 'Pengajuan Saya';
+            if (suratSayaViewTitle) suratSayaViewTitle.innerText = 'Pengajuan Saya';
+            if (suratSayaViewSubtitle) suratSayaViewSubtitle.innerText = 'Berikut adalah daftar pengajuan surat Anda.';
+            if (mobileNavSuratLabel) mobileNavSuratLabel.innerText = 'Pengajuan Saya';
+            if (citizenBtn) citizenBtn.classList.add('active');
+            if (adminBtn) adminBtn.classList.remove('active');
+            if (adminSection) adminSection.classList.add('hidden');
+
+            const userName = (store.currentUser && store.currentUser.nama) ? store.currentUser.nama : 'Warga';
+            const userNik = (store.currentUser && store.currentUser.nik) ? store.currentUser.nik : '';
+            const userAvatarUrl = (store.currentUser && store.currentUser.foto) || this.makeAvatar(userName);
+            const userEmail = (store.currentUser && store.currentUser.email) ? store.currentUser.email : '';
+            const userNoHp = (store.currentUser && store.currentUser.noHp) ? store.currentUser.noHp : '';
+            const userAlamat = (store.currentUser && store.currentUser.alamat) ? store.currentUser.alamat : '';
+            const userRt = (store.currentUser && store.currentUser.rt) ? store.currentUser.rt : '';
+            const userRw = (store.currentUser && store.currentUser.rw) ? store.currentUser.rw : '';
+
+            if (headerName) headerName.innerText = userName;
+            if (headerRole) headerRole.innerText = 'Warga';
+            if (headerAvatar) headerAvatar.src = userAvatarUrl;
+            if (dropdownName) dropdownName.innerText = userName;
+            if (dropdownNik) dropdownNik.innerText = `NIK ${userNik}`;
+            if (welcomeName) welcomeName.innerText = userName;
+
+            if (sidebarName) sidebarName.innerText = userName.toUpperCase();
+            if (sidebarNik) sidebarNik.innerText = `NIK ${userNik}`;
+            if (sidebarAvatar) sidebarAvatar.src = userAvatarUrl;
+
+            // Update Settings / Profil Saya page for Citizen
+            if (settingsDisplayName) settingsDisplayName.innerText = userName.toUpperCase();
+            if (settingsDisplayNik) settingsDisplayNik.innerText = `NIK ${userNik}`;
+            if (settingsAvatar) settingsAvatar.src = userAvatarUrl;
+            if (settingsNama) settingsNama.value = userName;
+            if (settingsNik) {
+                settingsNik.value = userNik;
+                settingsNik.placeholder = 'Masukkan 16 digit NIK';
+            }
+            if (settingsNikLabel) settingsNikLabel.innerText = 'NIK (Nomor Induk Kependudukan)';
+            if (settingsEmail) settingsEmail.value = userEmail;
+            if (settingsNoHp) settingsNoHp.value = userNoHp;
+            if (settingsAlamat) settingsAlamat.value = userAlamat;
+            if (settingsRt) settingsRt.value = userRt;
+            if (settingsRw) settingsRw.value = userRw;
+        }
+    }
+
+    updateStatsUI() {
+        const currentNik = store.currentUser ? store.currentUser.nik : null;
+        const stats = store.getStats(this.currentRole, currentNik);
+        const elTotal = document.getElementById('statTotalPermohonan');
+        const elPending = document.getElementById('statMenungguVerifikasi');
+        const elSelesai = document.getElementById('statSelesai');
+
+        if (elTotal) elTotal.innerText = stats.total;
+        if (elPending) elPending.innerText = stats.pending;
+        if (elSelesai) elSelesai.innerText = stats.approved;
+    }
+
+    bindQuickTrack() {
+        const form = document.getElementById('quickTrackForm');
+        const input = document.getElementById('quickTrackInput');
+
+        if (form && input) {
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const code = input.value.trim();
+                if (!code) return;
+                // Cek ke server: pemilik/admin melihat detail lengkap, pihak lain hanya status & riwayat (NIK disamarkan).
+                try {
+                    const data = await window.api.trackByResi(code);
+                    if (window.trackingComponent) {
+                        window.trackingComponent.showTrackingDetail(data.id, window.api.mapAppOut(data));
+                    }
+                } catch (err) {
+                    this.showToast(err.status === 404 ? `Nomor resi "${esc(code)}" tidak ditemukan.` : esc(err.message), 'error');
+                }
+            });
+        }
+    }
+
+    startApplication(letterTypeId) {
+        this.selectedLetterDetailId = letterTypeId;
+        if (window.formWizardComponent) {
+            window.formWizardComponent.selectLetterType(letterTypeId);
+        }
+        this.navigateTo('pengajuan-baru');
+    }
+
+    showLetterDetail(letterId) {
+        this.selectedLetterDetailId = letterId;
+        const letter = (store.letterTypes && store.letterTypes.find(l => l.id === letterId)) || {
+            title: 'Surat Keterangan',
+            description: 'Layanan administrasi resmi kecamatan.',
+            estTime: '1 - 2 Hari Kerja',
+            requirements: ['KTP Pemohon', 'Kartu Keluarga (KK)', 'Surat Pengantar RT/RW']
+        };
+
+        const titleEl = document.getElementById('detailServiceTitle');
+        const estEl = document.getElementById('detailServiceEstTime');
+        const descEl = document.getElementById('detailServiceDesc');
+        const reqListEl = document.getElementById('detailServiceReqList');
+
+        if (titleEl) titleEl.innerText = letter.title || 'Surat Keterangan';
+        if (estEl) estEl.innerText = letter.estTime || '1 - 2 Hari Kerja';
+        if (descEl) descEl.innerText = letter.description || 'Layanan administrasi resmi kecamatan Sejahtera.';
+        if (reqListEl && letter.requirements) {
+            reqListEl.innerHTML = letter.requirements.map(req => `
+                <li><i class="fa-solid fa-check text-green"></i> ${req}</li>
+            `).join('');
+        }
+
+        this.navigateTo('detail-layanan');
+    }
+
+    startApplicationFromDetail() {
+        const id = this.selectedLetterDetailId || 'sku';
+        this.startApplication(id);
+    }
+
+    toggleProfileDropdown() {
+        const menu = document.getElementById('profileDropdownMenu');
+        if (menu) {
+            menu.classList.toggle('hidden');
+        }
+    }
+
+    closeProfileDropdown() {
+        const menu = document.getElementById('profileDropdownMenu');
+        if (menu) {
+            menu.classList.add('hidden');
+        }
+    }
+
+    bindMobileSidebar() {
+        const toggleBtn = document.getElementById('sidebarToggleBtn');
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+
+        if (toggleBtn && sidebar && overlay) {
+            toggleBtn.addEventListener('click', () => {
+                sidebar.classList.toggle('open');
+                overlay.classList.toggle('active');
+            });
+
+            overlay.addEventListener('click', () => this.closeMobileSidebar());
+        }
+    }
+
+    closeMobileSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+        if (sidebar) sidebar.classList.remove('open');
+        if (overlay) overlay.classList.remove('active');
+    }
+
+    openLoginModal() {
+        this.openModal('loginModal');
+    }
+
+    switchLoginTab(type) {
+        const tabUser = document.getElementById('loginTabUser');
+        const tabAdmin = document.getElementById('loginTabAdmin');
+        const formUser = document.getElementById('formLoginUser');
+        const formAdmin = document.getElementById('formLoginAdmin');
+        const isAdmin = type === 'admin';
+
+        if (tabUser) { tabUser.classList.toggle('active', !isAdmin); tabUser.setAttribute('aria-selected', String(!isAdmin)); }
+        if (tabAdmin) { tabAdmin.classList.toggle('active', isAdmin); tabAdmin.setAttribute('aria-selected', String(isAdmin)); }
+        if (formUser) formUser.classList.toggle('hidden', isAdmin);
+        if (formAdmin) formAdmin.classList.toggle('hidden', !isAdmin);
+        this.setLoginError('user', '');
+        this.setLoginError('admin', '');
+        const first = document.getElementById(isAdmin ? 'loginAdminNip' : 'loginUserNik');
+        if (first && window.matchMedia && !window.matchMedia('(max-width: 768px)').matches) first.focus();
+    }
+
+    // Ganti bahasa langsung dari layar login
+    setLoginLang(lang) {
+        this.applyLanguage(lang, false);
+    }
+
+    // Halaman publik: bisa dibuka tanpa login
+    bukaCekKeaslian() {
+        this.closeModal('loginModal');
+        this.unlockPageAfterLogin();
+        this.navigateTo('cek-keaslian');
+    }
+
+    setLoginError(which, msg) {
+        const box = document.getElementById(which === 'admin' ? 'loginErrAdmin' : 'loginErrUser');
+        if (!box) return;
+        box.textContent = msg || '';
+        box.classList.toggle('hidden', !msg);
+    }
+
+    // Perilaku kolom login yang tidak bisa lewat atribut data-on* (tombol keyboard, filter angka)
+    bindLoginUX() {
+        const modal = document.getElementById('loginModal');
+        if (!modal) return;
+
+        const nik = document.getElementById('loginUserNik');
+        const counter = document.getElementById('loginNikCount');
+        const syncCounter = () => {
+            if (!nik || !counter) return;
+            counter.textContent = `${nik.value.length}/16`;
+            counter.classList.toggle('ok', nik.value.length === 16);
+        };
+        if (nik) nik.addEventListener('input', () => {
+            const clean = nik.value.replace(/\D/g, '').slice(0, 16); // NIK hanya angka
+            if (clean !== nik.value) nik.value = clean;
+            syncCounter();
+        });
+
+        // pesan error hilang begitu pengguna mulai memperbaiki isian
+        modal.addEventListener('input', (e) => {
+            const form = e.target && e.target.closest ? e.target.closest('form') : null;
+            if (form && form.id === 'formLoginUser') this.setLoginError('user', '');
+            if (form && form.id === 'formLoginAdmin') this.setLoginError('admin', '');
+        });
+
+        // peringatan Caps Lock di bawah kolom password
+        const caps = (e) => {
+            if (!e.getModifierState || !e.target || e.target.type === undefined) return;
+            const group = e.target.closest ? e.target.closest('.auth-field') : null;
+            const hint = group ? group.querySelector('[data-caps]') : null;
+            if (!hint) return;
+            const on = !!e.target.closest('.input-with-icon') && e.getModifierState('CapsLock');
+            hint.classList.toggle('hidden', !on);
+        };
+        modal.addEventListener('keydown', caps);
+        modal.addEventListener('keyup', caps);
+        modal.addEventListener('focusout', (e) => {
+            const group = e.target && e.target.closest ? e.target.closest('.auth-field') : null;
+            const hint = group ? group.querySelector('[data-caps]') : null;
+            if (hint) hint.classList.add('hidden');
+        });
+        this._syncLoginCounter = syncCounter;
+    }
+
+    requireLogin() {
+        this.openModal('loginModal');
+        const wrapper = document.querySelector('.main-wrapper');
+        const sidebar = document.getElementById('sidebar');
+        if (wrapper) wrapper.style.filter = 'blur(6px)';
+        if (sidebar) sidebar.style.filter = 'blur(6px)';
+    }
+
+    unlockPageAfterLogin() {
+        const wrapper = document.querySelector('.main-wrapper');
+        const sidebar = document.getElementById('sidebar');
+        if (wrapper) wrapper.style.filter = 'none';
+        if (sidebar) sidebar.style.filter = 'none';
+    }
+
+    async handleLoginSubmit(e, role) {
+        e.preventDefault();
+
+        const isAdmin = role === 'admin';
+        const which = isAdmin ? 'admin' : 'user';
+        const identifier = (document.getElementById(isAdmin ? 'loginAdminNip' : 'loginUserNik')?.value || '').trim();
+        const passEl = document.getElementById(isAdmin ? 'loginAdminPass' : 'loginUserPass');
+        const password = passEl?.value || '';
+        const remember = !!document.getElementById(isAdmin ? 'loginRememberAdmin' : 'loginRememberUser')?.checked;
+
+        // validasi di tempat, pesan tampil tepat di bawah kolom (bukan toast yang cepat hilang)
+        let problem = '';
+        let focusEl = null;
+        if (!identifier && !password) { problem = t('modal.login.errEmpty'); focusEl = document.getElementById(isAdmin ? 'loginAdminNip' : 'loginUserNik'); }
+        else if (!isAdmin && !/^\d{16}$/.test(identifier)) { problem = t('modal.login.errNik'); focusEl = document.getElementById('loginUserNik'); }
+        else if (isAdmin && !identifier) { problem = t('modal.login.errEmpty'); focusEl = document.getElementById('loginAdminNip'); }
+        else if (!password) { problem = t('modal.login.errPass'); focusEl = passEl; }
+        if (problem) {
+            this.setLoginError(which, problem);
+            if (focusEl) focusEl.focus();
+            return;
+        }
+        this.setLoginError(which, '');
+
+        const form = e.target && e.target.querySelector ? e.target : null;
+        const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('is-loading'); }
+
+        try {
+            const user = await window.api.login(identifier, password, isAdmin ? 'admin' : 'citizen', remember);
+            if (passEl) passEl.value = '';
+            this.applyAuthenticatedUser(user);
+            this.closeModal('loginModal');
+            this.showSuccess(t('ok.login.title'), t('ok.login.line').replace('{nama}', user.nama));
+        } catch (err) {
+            this.setLoginError(which, err.message || t('modal.login.errFail'));
+            if (passEl) { passEl.value = ''; passEl.focus(); }
+        } finally {
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('is-loading'); }
+        }
+    }
+
+    // Terapkan data akun yang baru login/daftar ke UI & store
+    applyAuthenticatedUser(user) {
+        store.saveApplications([]); // buang cache pengajuan milik sesi sebelumnya
+        if (user.role === 'admin') {
+            store.saveAdminUser({ nama: user.nama, nip: user.nip || '', email: user.email || '', noHp: user.noHp || '', alamat: user.alamat || '', jabatan: user.pekerjaan || 'Admin Kecamatan', foto: user.foto || '' });
+        } else {
+            store.saveCurrentUser(user);
+        }
+        store.setLoggedIn(true);
+        this.syncUserToFormInputs();
+        this.unlockPageAfterLogin();
+        this.currentRole = user.role === 'admin' ? 'admin' : 'citizen';
+        store.setRole(this.currentRole);
+        this.updateRoleUI();
+        this.navigateTo('dashboard');
+        if (this.triggerRealtimeSync) this.triggerRealtimeSync();
+    }
+
+    // Sesi habis / token ditolak server
+    handleSessionExpired() {
+        if (!store.isLoggedIn) return;
+        store.clearSessionData();
+        this.currentRole = 'citizen';
+        this.updateRoleUI();
+        this.requireLogin();
+        this.showToast('Sesi Anda telah berakhir. Silakan login kembali.', 'warning');
+    }
+
+    // Ambil data profil terbaru dari server setelah halaman dibuka ulang
+    async refreshProfileFromServer() {
+        try {
+            const user = await window.api.me();
+            if (user.role === 'admin') {
+                store.saveAdminUser({ nama: user.nama, nip: user.nip || '', email: user.email || '', noHp: user.noHp || '', alamat: user.alamat || '', jabatan: user.pekerjaan || 'Admin Kecamatan', foto: user.foto || '' });
+            } else {
+                store.saveCurrentUser(user);
+            }
+            this.syncUserToFormInputs();
+            this.updateRoleUI();
+        } catch (_) { /* 401 sudah ditangani handleSessionExpired; error jaringan diabaikan */ }
+    }
+
+    togglePasswordVisibility(inputId) {
+        const input = document.getElementById(inputId);
+        const icon = document.getElementById(`eye_${inputId}`);
+        if (!input || !icon) return;
+
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
+
+    async handleRegisterSubmit(e) {
+        e.preventDefault();
+        const form = e.target;
+        this._setBox('regErr', '');
+        if (!Validasi.cek(form)) return; // pesan merah tampil di bawah kolom yang salah
+
+        const nik = document.getElementById('regNik')?.value.trim() || '';
+        const nama = document.getElementById('regNama')?.value.trim() || '';
+        const email = document.getElementById('regEmail')?.value.trim() || '';
+        const noHp = document.getElementById('regHp')?.value.trim() || '';
+        const password = document.getElementById('regPass')?.value || '';
+
+        // aturan tambahan yang sama dengan server
+        const extra = [];
+        if (!/^\d{16}$/.test(nik)) extra.push(['regNik', 'val.nik']);
+        if (nama.length < 3) extra.push(['regNama', 'val.nama']);
+        if (!/^[0-9+\-\s]{8,20}$/.test(noHp)) extra.push(['regHp', 'val.hp']);
+        if (password.length < 8) extra.push(['regPass', 'val.pass8']);
+        if (extra.length) {
+            extra.forEach(([id, key]) => Validasi.tampil(document.getElementById(id), t(key)));
+            Validasi.fokus(document.getElementById(extra[0][0]));
+            return;
+        }
+
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+
+        try {
+            const user = await window.api.register({ nik, nama, email, noHp, password });
+            const passEl = document.getElementById('regPass');
+            if (passEl) passEl.value = '';
+            this.applyAuthenticatedUser(user);
+            this.closeModal('registerModal');
+            this.closeModal('loginModal');
+            this.showSuccess(t('ok.reg.title'), t('ok.reg.line').replace('{nama}', user.nama));
+        } catch (err) {
+            const msg = err.message || 'Pendaftaran gagal. Coba lagi.';
+            // kesalahan yang menyangkut satu kolom ditampilkan tepat di bawah kolom itu
+            if (/NIK/.test(msg) && /terdaftar/i.test(msg)) { Validasi.tampil(document.getElementById('regNik'), msg); Validasi.fokus(document.getElementById('regNik')); }
+            else if (/email/i.test(msg) && /terdaftar|valid/i.test(msg)) { Validasi.tampil(document.getElementById('regEmail'), msg); Validasi.fokus(document.getElementById('regEmail')); }
+            else this._setBox('regErr', msg);
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    }
+
+    // ---- Lupa password: kirim tautan reset ke email ----
+    openForgot() {
+        const nik = (document.getElementById('loginUserNik') || {}).value || '';
+        const input = document.getElementById('forgotInput');
+        if (input) input.value = nik; // bawa NIK yang sudah diketik di layar login
+        this._setBox('forgotErr', '');
+        this._setBox('forgotOk', '');
+        this.openModal('forgotPasswordModal');
+        if (input) input.focus();
+    }
+
+    infoResetPetugas() {
+        this.showToast(t('modal.forgot.petugas'), 'info');
+    }
+
+    _setBox(id, msg) {
+        const box = document.getElementById(id);
+        if (!box) return;
+        box.textContent = msg || '';
+        box.classList.toggle('hidden', !msg);
+    }
+
+    async handleForgotSubmit(e) {
+        e.preventDefault();
+        const identifier = (document.getElementById('forgotInput')?.value || '').trim();
+        this._setBox('forgotErr', '');
+        this._setBox('forgotOk', '');
+        if (!identifier) { this._setBox('forgotErr', t('modal.forgot.errEmpty')); return; }
+
+        const btn = e.target.querySelector('button[type="submit"]');
+        if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
+        try {
+            const res = await window.api.forgotPassword(identifier);
+            this._setBox('forgotOk', res.message);
+        } catch (err) {
+            this._setBox('forgotErr', err.message || t('modal.login.errFail'));
+        } finally {
+            if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
+        }
+    }
+
+    // ---- Tautan dari email: #reset-password?token=... ----
+    // Token langsung dihapus dari alamat browser (tidak tertinggal di riwayat / tidak ikut terbagikan).
+    openResetFromHash() {
+        const raw = window.location.hash.replace('#', '');
+        if (!raw.startsWith('reset-password')) return false;
+        const token = new URLSearchParams(raw.split('?')[1] || '').get('token') || '';
+        try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) { window.location.hash = ''; }
+        this._resetToken = token;
+        this._setBox('resetErr', '');
+        const f = document.getElementById('formReset');
+        if (f) f.reset();
+        this.openModal('resetPasswordModal');
+        return true;
+    }
+
+    async handleResetSubmit(e) {
+        e.preventDefault();
+        const p1 = document.getElementById('resetPass')?.value || '';
+        const p2 = document.getElementById('resetPass2')?.value || '';
+        this._setBox('resetErr', '');
+        if (p1.length < 8) { this._setBox('resetErr', t('modal.reset.errLen')); return; }
+        if (p1 !== p2) { this._setBox('resetErr', t('modal.reset.errMatch')); return; }
+
+        const btn = e.target.querySelector('button[type="submit"]');
+        if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
+        try {
+            await window.api.resetPassword(this._resetToken || '', p1);
+            this._resetToken = '';
+            document.getElementById('formReset')?.reset();
+            this.closeModal('resetPasswordModal');
+            this.showSuccess(t('ok.reset.title'), t('ok.reset.line'));
+            const nik = document.getElementById('loginUserPass');
+            if (nik) nik.focus();
+        } catch (err) {
+            this._setBox('resetErr', err.message || t('modal.login.errFail'));
+        } finally {
+            if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
+        }
+    }
+
+    openModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) modal.classList.add('active');
+    }
+
+    closeModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (!modal) return;
+        modal.classList.remove('active');
+        // pesan kesalahan lama tidak boleh muncul lagi saat jendela dibuka berikutnya
+        if (window.Validasi) Validasi.hapusSemua(modal);
+        if (window.Kekuatan) setTimeout(() => Kekuatan.segarkanSemua(), 0);
+        modal.querySelectorAll('.auth-error, .auth-ok').forEach(b => b.classList.add('hidden'));
+    }
+
+    // Kartu sukses: putih polos di tengah atas, hilang sendiri. Teks selalu lewat textContent (bukan HTML).
+    showSuccess(title, detail = '') {
+        if (!title) return;
+        let host = document.getElementById('successHost');
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'successHost';
+            host.className = 'ok-host';
+            host.setAttribute('role', 'status');
+            host.setAttribute('aria-live', 'polite');
+            document.body.appendChild(host);
+        }
+        // hanya satu kartu pada satu waktu; yang baru menggantikan yang lama
+        Array.from(host.children).forEach(c => { clearTimeout(c._hide); c.remove(); });
+
+        const card = document.createElement('div');
+        card.className = 'ok-card';
+        const ico = document.createElement('span');
+        ico.className = 'ok-ico';
+        ico.setAttribute('aria-hidden', 'true');
+        ico.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+        const txt = document.createElement('span');
+        txt.className = 'ok-txt';
+        const h = document.createElement('strong');
+        h.textContent = title;
+        txt.appendChild(h);
+        if (detail) {
+            const p = document.createElement('span');
+            p.textContent = detail;
+            txt.appendChild(p);
+        }
+        card.append(ico, txt);
+        host.appendChild(card);
+
+        card._hide = setTimeout(() => {
+            card.classList.add('ok-out');
+            card._hide = setTimeout(() => card.remove(), 250);
+        }, 3000);
+    }
+
+    showToast(message, type = 'info') {
+        // pesan sukses memakai kartu sukses; teksnya dibersihkan dari tag HTML, emoji, dan tanda seru
+        if (type === 'success') {
+            const plain = new DOMParser().parseFromString(String(message), 'text/html').body.textContent
+                .replace(/[\u{1F000}-\u{1FFFF}☀-➿️]/gu, '')
+                .replace(/!+/g, '').replace(/\s+/g, ' ').trim();
+            this.showSuccess(plain);
+            return;
+        }
+
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+
+        // pesan yang sama yang masih tampil tidak ditumpuk lagi; cukup diperpanjang waktunya
+        const key = type + '|' + message;
+        const dup = Array.from(container.children).find(c => c.dataset.key === key);
+        if (dup) {
+            clearTimeout(dup._hide);
+            dup.style.opacity = '';
+            dup.style.transform = '';
+            dup._hide = setTimeout(() => dup.remove(), 3500);
+            return;
+        }
+
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.dataset.key = key;
+
+        let icon = 'fa-circle-info';
+        if (type === 'success') icon = 'fa-circle-check text-emerald-400';
+        if (type === 'warning') icon = 'fa-triangle-exclamation text-amber-400';
+        if (type === 'error') icon = 'fa-circle-xmark text-rose-400';
+
+        toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+        container.appendChild(toast);
+
+        toast._hide = setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(10px)';
+            toast.style.transition = 'all 0.3s ease';
+            toast._hide = setTimeout(() => toast.remove(), 300);
+        }, 3500);
+    }
+
+    muatUlang() {
+        window.location.reload();
+    }
+
+    // ---- Deteksi salah alamat: web dibuka tanpa server aplikasi (mis. Live Server / klik ganda index.html) ----
+    async checkServer() {
+        const banner = document.getElementById('serverBanner');
+        if (!banner) return;
+        const base = ((window.ESURAT_API_BASE || '').replace(/\/+$/, '')) + '/api/health';
+        let state = 'ok';
+        try {
+            const res = await fetch(base, { cache: 'no-store' });
+            let data = null;
+            try { data = await res.json(); } catch (_) { /* bukan JSON */ }
+            if (!res.ok || !data || data.status !== 'OK') state = 'wrong';
+        } catch (_) {
+            state = location.protocol === 'file:' ? 'wrong' : 'down';
+        }
+
+        if (state === 'ok') {
+            banner.classList.add('hidden');
+            document.body.classList.remove('has-server-banner');
+            return;
+        }
+        const local = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+        const title = document.getElementById('serverBannerTitle');
+        const desc = document.getElementById('serverBannerDesc');
+        const link = document.getElementById('serverBannerLink');
+        title.textContent = t(state === 'wrong' ? 'server.wrong.title' : 'server.down.title');
+        desc.textContent = t(state === 'wrong' ? 'server.wrong.desc' : 'server.down.desc');
+        const showLink = state === 'wrong' && local;
+        link.classList.toggle('hidden', !showLink);
+        if (showLink) {
+            link.href = 'http://localhost:5000';
+            link.textContent = t('server.wrong.btn') + ' (localhost:5000)';
+        }
+        banner.classList.remove('hidden');
+        document.body.classList.add('has-server-banner');
+        document.body.style.setProperty('--banner-h', banner.offsetHeight + 'px');
+    }
+
+    // ---- LOGOUT: Instant & Absolute Logout ----
+    handleLogout() {
+        // Hapus token + seluruh data sesi di browser
+        store.clearSessionData();
+        this.currentRole = 'citizen';
+        this.updateRoleUI();
+        const wrapView = document.getElementById('userRequestsList');
+        if (wrapView) wrapView.innerHTML = '';
+
+        // Close any open mobile sidebar
+        this.closeMobileSidebar();
+
+        // Force require login screen immediately!
+        this.requireLogin();
+
+        this.showToast('Anda telah berhasil keluar dari akun.', 'info');
+    }
+
+    // ---- SEARCH: Global search handler from topbar ----
+    handleGlobalSearch(value) {
+        if (!value || value.trim().length < 2) return;
+        const q = value.trim().toLowerCase();
+        const letterMatches = (store.letterTypes || []).filter(l =>
+            (l.title || '').toLowerCase().includes(q) ||
+            (l.description || '').toLowerCase().includes(q)
+        );
+        if (letterMatches.length > 0) {
+            // navigate to katalog and filter
+            this.navigateTo('katalog');
+            if (window.catalogComponent) {
+                window.catalogComponent.filterByQuery(q);
+            }
+        }
+    }
+
+    // ---- SETTINGS: Switch between 4 tabs ----
+
+    switchSettingsTab(tab) {
+        const tabs = ['profil', 'keamanan', 'notifikasi', 'preferensi'];
+
+        // Update menu buttons
+        tabs.forEach(t => {
+            const btn = document.getElementById(`settingsTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
+            if (btn) btn.classList.remove('active');
+        });
+        const activeBtn = document.getElementById(`settingsTab${tab.charAt(0).toUpperCase() + tab.slice(1)}`);
+        if (activeBtn) activeBtn.classList.add('active');
+
+        // Show/hide panels
+        tabs.forEach(t => {
+            const panel = document.getElementById(`settingsPanel-${t}`);
+            if (panel) panel.classList.add('hidden');
+        });
+        const activePanel = document.getElementById(`settingsPanel-${tab}`);
+        if (activePanel) activePanel.classList.remove('hidden');
+    }
+
+    // ---- USER DATA SYNCHRONIZATION ----
+    syncUserToFormInputs() {
+        const u = store.currentUser;
+        if (!u) return;
+
+        // Settings form inputs
+        const setNama = document.getElementById('settingsNama');
+        const setNik = document.getElementById('settingsNik');
+        const setEmail = document.getElementById('settingsEmail');
+        const setNoHp = document.getElementById('settingsNoHp');
+        const setAlamat = document.getElementById('settingsAlamat');
+        const setRt = document.getElementById('settingsRt');
+        const setRw = document.getElementById('settingsRw');
+        const setDisplayName = document.getElementById('settingsDisplayName');
+        const setDisplayNik = document.getElementById('settingsDisplayNik');
+
+        if (setNama) setNama.value = u.nama || '';
+        if (setNik) setNik.value = u.nik || '';
+        if (setEmail) setEmail.value = u.email || '';
+        if (setNoHp) setNoHp.value = u.noHp || '';
+        if (setAlamat) setAlamat.value = u.alamat || '';
+        const setField = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        setField('settingsTempatLahir', u.tempatLahir);
+        setField('settingsTanggalLahir', u.tanggalLahir ? String(u.tanggalLahir).slice(0, 10) : '');
+        setField('settingsJenisKelamin', u.jenisKelamin);
+        setField('settingsAgama', u.agama);
+        setField('settingsPekerjaan', u.pekerjaan);
+        if (setRt) setRt.value = u.rt || '';
+        if (setRw) setRw.value = u.rw || '';
+        if (setDisplayName) setDisplayName.innerText = (u.nama || '').toUpperCase();
+        if (setDisplayNik) setDisplayNik.innerText = `NIK ${u.nik || ''}`;
+
+        // Login form inputs
+    }
+
+    // ---- SETTINGS: Switch Tab ----
+    switchSettingsTab(tabName) {
+        const tabs = ['profil', 'keamanan', 'notifikasi', 'preferensi'];
+        tabs.forEach(tab => {
+            const btn = document.getElementById(`settingsTab${tab.charAt(0).toUpperCase() + tab.slice(1)}`);
+            const panel = document.getElementById(`settingsPanel-${tab}`);
+            if (btn) btn.classList.toggle('active', tab === tabName);
+            if (panel) panel.classList.toggle('hidden', tab !== tabName);
+        });
+    }
+
+    // ---- SETTINGS: Save Profile ----
+    async handleSaveProfile(e) {
+        e.preventDefault();
+        const fields = {
+            nama: document.getElementById('settingsNama')?.value.trim() || '',
+            email: document.getElementById('settingsEmail')?.value.trim() || '',
+            noHp: document.getElementById('settingsNoHp')?.value.trim() || '',
+            alamat: document.getElementById('settingsAlamat')?.value.trim() || '',
+            rt: document.getElementById('settingsRt')?.value.trim() || '',
+            rw: document.getElementById('settingsRw')?.value.trim() || '',
+            tempatLahir: document.getElementById('settingsTempatLahir')?.value.trim() || '',
+            tanggalLahir: document.getElementById('settingsTanggalLahir')?.value || '',
+            jenisKelamin: document.getElementById('settingsJenisKelamin')?.value || '',
+            agama: document.getElementById('settingsAgama')?.value || '',
+            pekerjaan: document.getElementById('settingsPekerjaan')?.value.trim() || ''
+        };
+        // NIK/NIP tidak dapat diubah dari sini (server mengabaikannya).
+        try {
+            const user = await window.api.updateProfile(fields);
+            if (user.role === 'admin') {
+                store.saveAdminUser({ nama: user.nama, email: user.email || '', noHp: user.noHp || '', alamat: user.alamat || '', foto: user.foto || '' });
+            } else {
+                store.saveCurrentUser(user);
+            }
+            this.syncUserToFormInputs();
+            this.updateRoleUI();
+            this.showSuccess(t('ok.profil.title'));
+        } catch (err) {
+            this.showToast(esc(err.message || 'Gagal menyimpan profil.'), 'error');
+        }
+    }
+
+    // ---- SETTINGS: Foto profil ----
+    pilihFoto() {
+        const input = document.getElementById('fotoInput');
+        if (input) input.click();
+    }
+
+    // Potong persegi dari tengah, perkecil ke 256 px, simpan sebagai JPEG kecil (latar putih untuk PNG transparan)
+    async _siapkanFoto(file) {
+        let bmp;
+        try {
+            bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        } catch (_) {
+            bmp = await new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('read')); };
+                img.src = url;
+            });
+        }
+        const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+        if (!w || !h) throw new Error('read');
+        const side = Math.min(w, h), SIZE = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = SIZE;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, SIZE, SIZE);
+        ctx.drawImage(bmp, (w - side) / 2, (h - side) / 2, side, side, 0, 0, SIZE, SIZE);
+        if (bmp.close) bmp.close();
+        let q = 0.88, out = canvas.toDataURL('image/jpeg', q);
+        while (out.length > 120 * 1024 && q > 0.4) { q -= 0.1; out = canvas.toDataURL('image/jpeg', q); }
+        return out;
+    }
+
+    _simpanUserBaru(user) {
+        if (user.role === 'admin') {
+            store.saveAdminUser({ foto: user.foto || '' });
+        } else {
+            store.saveCurrentUser({ foto: user.foto || '' });
+        }
+        this.updateRoleUI();
+        this._tampilkanTombolFoto();
+    }
+
+    _tampilkanTombolFoto() {
+        const u = this.currentRole === 'admin' ? store.adminUser : store.currentUser;
+        const del = document.getElementById('fotoHapusBtn');
+        if (del) del.classList.toggle('hidden', !(u && u.foto));
+    }
+
+    async fotoDipilih(input) {
+        const file = input && input.files && input.files[0];
+        if (input) input.value = ''; // supaya memilih berkas yang sama lagi tetap memicu perubahan
+        if (!file) return;
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return this.showToast(esc(t('foto.err.type')), 'warning');
+        if (file.size > 8 * 1024 * 1024) return this.showToast(esc(t('foto.err.size')), 'warning');
+
+        const btn = document.getElementById('fotoGantiBtn');
+        if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
+        try {
+            const dataUrl = await this._siapkanFoto(file);
+            const user = await window.api.setPhoto(dataUrl);
+            this._simpanUserBaru(user);
+            this.showSuccess(t('ok.foto.title'));
+        } catch (err) {
+            this.showToast(esc(err && err.message === 'read' ? t('foto.err.read') : (err && err.message) || t('foto.err.read')), 'error');
+        } finally {
+            if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
+        }
+    }
+
+    async hapusFoto() {
+        try {
+            const user = await window.api.removePhoto();
+            this._simpanUserBaru(user);
+            this.showSuccess(t('ok.foto.del'));
+        } catch (err) {
+            this.showToast(esc((err && err.message) || t('foto.err.read')), 'error');
+        }
+    }
+
+    // ---- SETTINGS: Change Password ----
+    async handleChangePassword(e) {
+        e.preventDefault();
+        const form = e.target;
+        const oldEl = document.getElementById('settingsOldPassword');
+        const newEl = document.getElementById('settingsNewPassword');
+        const confEl = document.getElementById('settingsConfirmPassword');
+        const oldPass = oldEl?.value || '';
+        const newPass = newEl?.value || '';
+        const confirmPass = confEl?.value || '';
+
+        Validasi.hapusSemua(form);
+        const errs = [];
+        if (!oldPass) errs.push([oldEl, 'val.passOld']);
+        if (newPass.length < 8) errs.push([newEl, 'val.pass8']);
+        else if (newPass !== confirmPass) errs.push([confEl, 'val.passMatch']);
+        if (errs.length) {
+            errs.forEach(([el, key]) => Validasi.tampil(el, t(key)));
+            Validasi.fokus(errs[0][0]);
+            return;
+        }
+
+        try {
+            await window.api.changePassword(oldPass, newPass);
+            document.getElementById('settingsOldPassword').value = '';
+            document.getElementById('settingsNewPassword').value = '';
+            document.getElementById('settingsConfirmPassword').value = '';
+            this.showSuccess(t('ok.pass.title'));
+        } catch (err) {
+            // "password lama salah" tampil di bawah kolomnya; kesalahan lain lewat pesan singkat
+            if (err.status === 401) { Validasi.tampil(oldEl, err.message); Validasi.fokus(oldEl); }
+            else this.showToast(esc(err.message || 'Gagal mengubah password.'), 'error');
+        }
+    }
+
+    // ---- THEME: Toggle light / dark mode ----
+    toggleTheme() {
+        const current = store.theme || 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+        this.applyTheme(next, true);
+    }
+
+    // ---- THEME: Apply data-theme to <html> ----
+    applyTheme(mode, showNotification = true) {
+        const theme = mode === 'dark' ? 'dark' : 'light';
+        if (theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+            document.documentElement.removeAttribute('data-theme');
+        }
+        store.setTheme(theme);
+
+        // Update quick theme toggle icon in topbar and mobile
+        const themeIcon = document.getElementById('quickThemeIcon');
+        const mobileThemeIcon = document.getElementById('mobileHeaderThemeIcon');
+        const dropdownThemeIcon = document.getElementById('dropdownThemeIcon');
+        const dropdownThemeLabel = document.getElementById('dropdownThemeLabel');
+
+        const iconClass = theme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+        if (themeIcon) themeIcon.className = iconClass;
+        if (mobileThemeIcon) mobileThemeIcon.className = iconClass;
+        if (dropdownThemeIcon) dropdownThemeIcon.className = iconClass;
+        if (dropdownThemeLabel) dropdownThemeLabel.innerText = theme === 'dark' ? 'Terang' : 'Gelap';
+
+        // Update settings mode buttons
+        const modeTerang = document.getElementById('modeTerang');
+        const modeGelap = document.getElementById('modeGelap');
+        if (modeTerang && modeGelap) {
+            if (theme === 'dark') {
+                modeTerang.style.background = 'var(--gray-100)';
+                modeTerang.style.borderColor = 'var(--gray-200)';
+                modeTerang.style.color = 'var(--gray-600)';
+                modeGelap.style.background = 'rgba(6,182,212,0.15)';
+                modeGelap.style.borderColor = 'var(--cyan-500)';
+                modeGelap.style.color = 'var(--cyan-400)';
+            } else {
+                modeTerang.style.background = 'var(--white)';
+                modeTerang.style.borderColor = 'var(--cyan-400)';
+                modeTerang.style.color = 'var(--cyan-700)';
+                modeGelap.style.background = 'var(--gray-100)';
+                modeGelap.style.borderColor = 'var(--gray-200)';
+                modeGelap.style.color = 'var(--gray-600)';
+            }
+        }
+
+        if (showNotification) {
+            this.showToast(t(theme === 'dark' ? 'toast.theme.dark' : 'toast.theme.light'), 'info');
+        }
+    }
+
+    // ---- THEME: Legacy wrapper for HTML onclick buttons ----
+    setDisplayMode(mode) {
+        this.applyTheme(mode, true);
+    }
+
+    // ---- LANGUAGE: Replace all data-i18n element text ----
+    applyLanguage(lang, showNotification = true) {
+        const targetLang = (lang === 'en') ? 'en' : 'id';
+        store.setLanguage(targetLang);
+
+        // Translate text content
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            el.textContent = t(key);
+        });
+
+        // Translate placeholder attributes
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+            el.placeholder = t(el.getAttribute('data-i18n-placeholder'));
+        });
+
+        // Translate title attributes
+        document.querySelectorAll('[data-i18n-title]').forEach(el => {
+            el.title = t(el.getAttribute('data-i18n-title'));
+        });
+
+        // Katalog memakai teks dari t(), jadi digambar ulang saat bahasa berubah
+        if (window.catalogComponent) window.catalogComponent.render();
+        if (window.notifComponent) window.notifComponent.refresh();
+
+        // Sync topbar language toggle buttons
+        const idBtn = document.getElementById('langIdBtn');
+        const enBtn = document.getElementById('langEnBtn');
+        if (idBtn && enBtn) {
+            if (targetLang === 'en') {
+                idBtn.classList.remove('active');
+                enBtn.classList.add('active');
+            } else {
+                idBtn.classList.add('active');
+                enBtn.classList.remove('active');
+            }
+        }
+
+        // Sync the settings language selector
+        const langSelect = document.getElementById('settingsBahasa');
+        if (langSelect) langSelect.value = targetLang;
+
+        // Update html lang for accessibility
+        document.documentElement.lang = targetLang;
+
+        // Tombol ID/EN di layar login mengikuti bahasa aktif
+        document.querySelectorAll('.auth-lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === targetLang));
+        if (window.Kekuatan) Kekuatan.segarkanSemua();
+
+        // Re-render any active components that have dynamic text
+        if (window.trackingComponent && this.currentView === 'surat-saya') {
+            window.trackingComponent.renderUserRequests();
+        }
+        if (window.adminComponent && this.currentView === 'admin-verifikasi') {
+            window.adminComponent.renderAdminTable();
+        }
+        if (window.catalogComponent && this.currentView === 'katalog') {
+            window.catalogComponent.renderCatalog();
+        }
+
+        if (showNotification) {
+            this.showSuccess(t('ok.lang.title'), t(targetLang === 'en' ? 'ok.lang.en' : 'ok.lang.id'));
+        }
+    }
+
+    // ---- PREFERENCES: Save language & display mode + show toast ----
+    savePreferences() {
+        const langSelect = document.getElementById('settingsBahasa');
+        if (langSelect) {
+            this.applyLanguage(langSelect.value, false);
+        }
+        this.showSuccess(t('ok.pref.title'));
+    }
+}
+
+// Instantiate App globally
+let app;
+document.addEventListener('DOMContentLoaded', () => {
+    app = new App();
+    window.app = app;
+});

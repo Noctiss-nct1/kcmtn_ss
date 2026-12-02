@@ -1,0 +1,47 @@
+<!-- ===== VIEW 5: ADMIN VERIFIKASI ===== -->
+            <section id="view-admin-verifikasi" class="content-view">
+                <div class="admin-banner">
+                    <span class="admin-badge"><i class="fa-solid fa-user-shield"></i> <span data-i18n="admin.banner.badge">Panel Admin Kecamatan</span></span>
+                    <h1 class="view-title text-white" data-i18n="admin.banner.title">Verifikasi Surat Masuk</h1>
+                    <p class="text-slate-300" data-i18n="admin.banner.desc">Periksa dokumen warga, setujui nomor surat, atau minta perbaikan berkas.
+                    </p>
+                </div>
+
+                <div class="card">
+                    <div class="card-header border-b flex-between">
+                        <div class="filter-tabs">
+                            <button class="tab-btn active" data-admin-filter="pending">
+                                <i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="admin.tab.pending">Perlu Verifikasi</span>
+                            </button>
+                            <button class="tab-btn" data-admin-filter="approved">
+                                <i class="fa-solid fa-circle-check"></i> <span data-i18n="admin.tab.approved">Disetujui</span>
+                            </button>
+                            <button class="tab-btn" data-admin-filter="rejected">
+                                <i class="fa-solid fa-circle-xmark"></i> <span data-i18n="admin.tab.rejected">Ditolak / Revisi</span>
+                            </button>
+                            <button class="tab-btn" data-admin-filter="all">
+                                <i class="fa-solid fa-list"></i> <span data-i18n="admin.tab.all">Semua</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="data-table table-cards table-admin">
+                                <thead>
+                                    <tr>
+                                        <th data-i18n="admin.col.resi">No. Resi / Tanggal</th>
+                                        <th data-i18n="admin.col.pemohon">Pemohon</th>
+                                        <th data-i18n="admin.col.nik">NIK</th>
+                                        <th data-i18n="admin.col.jenis">Jenis Surat</th>
+                                        <th data-i18n="admin.col.berkas">Lampiran</th>
+                                        <th data-i18n="admin.col.status">Status</th>
+                                        <th class="text-center" data-i18n="admin.col.aksi">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
