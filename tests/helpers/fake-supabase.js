@@ -5,7 +5,8 @@
  * - Menggantikan modul '@supabase/supabase-js' (hanya kueri yang dipakai alur login/lupa/reset password).
  * - Data awal: 3 akun (warga ber-email, warga tanpa email, petugas).
  * - Pintu kendali uji di FAKE_DB_PORT: POST /expire (semua tautan reset dikedaluwarsakan),
- *   POST /deactivate?nik=... (blokir akun), GET /state (isi tabel reset_password & sesi_sah_sejak).
+ *   POST /deactivate?nik=... (blokir akun), GET /state (isi tabel reset_password, otp_email & sesi_sah_sejak).
+ *   POST /otp-age?detik=... (kode OTP dianggap dibuat lebih lama), POST /otp-expire (semua kode dikedaluwarsakan).
  */
 const Module = require('module');
 const http = require('http');
@@ -26,7 +27,8 @@ const db = {
         { id: uuid(12), akun_id: uuid(2), nik: '3171000000000002', nama: 'Warga B Tanpa Email', no_hp: '0813' }
     ],
     petugas: [{ id: uuid(13), akun_id: uuid(3), nip: '198001012005011001', nama: 'Petugas', jabatan: 'Staf' }],
-    reset_password: []
+    reset_password: [],
+    otp_email: []
 };
 let seq = 100;
 
@@ -41,12 +43,13 @@ class Query {
     insert(obj) { this.op = 'insert'; this.payload = obj; return this; }
     delete() { this.op = 'delete'; return this; }
     eq(c, v) { this.filters.push(r => r[c] === v); return this; }
+    neq(c, v) { this.filters.push(r => r[c] !== v); return this; }
     is(c, v) { this.filters.push(r => (r[c] === undefined ? null : r[c]) === v); return this; }
     gt(c, v) { this.filters.push(r => r[c] != null && r[c] > v); return this; }
     lt(c, v) { this.filters.push(r => r[c] != null && r[c] < v); return this; }
     limit(n) { this.lim = n; return this; }
-    maybeSingle() { this.single = 'maybe'; return this; }
-    single() { this.single = 'one'; return this; }
+    maybeSingle() { this.satu = true; return this; }
+    single() { this.satu = true; return this; }
     then(resolve, reject) {
         try { return Promise.resolve(this.run()).then(resolve, reject); } catch (e) { return Promise.reject(e).then(resolve, reject); }
     }
@@ -74,14 +77,20 @@ class Query {
             return c;
         });
         if (this.lim != null) out = out.slice(0, this.lim);
-        if (this.single) return { data: out[0] || null, error: null };
+        if (this.satu) return { data: out[0] || null, error: null };
         return { data: out, error: null };
     }
 }
 
 const client = {
     from: (t) => new Query(t),
-    rpc: async () => ({ data: null, error: { code: '42883', message: 'function does not exist (fake)' } }),
+    rpc: async (name, p) => {
+        if (name !== 'daftar_warga') return { data: null, error: { code: '42883', message: 'function does not exist (fake)' } };
+        const akunId = uuid(++seq), wargaId = uuid(++seq), now = new Date().toISOString();
+        db.akun.push({ id: akunId, peran: 'warga', email: p.p_email, password_hash: p.p_password_hash, aktif: true, sesi_sah_sejak: null, terakhir_login: null, dibuat_pada: now, diubah_pada: now });
+        db.warga.push({ id: wargaId, akun_id: akunId, nik: p.p_nik, nama: p.p_nama, no_hp: p.p_no_hp });
+        return { data: { akun_id: akunId, warga_id: wargaId }, error: null };
+    },
     storage: {
         getBucket: async () => ({ data: { name: 'dokumen' }, error: null }),
         createBucket: async () => ({ data: {}, error: null }),
@@ -100,7 +109,9 @@ http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     res.setHeader('Content-Type', 'application/json');
     if (url.pathname === '/expire') db.reset_password.forEach(r => { r.kedaluwarsa = new Date(Date.now() - 1000).toISOString(); });
+    else if (url.pathname === '/otp-age') { const ms = Number(url.searchParams.get('detik')) * 1000; db.otp_email.forEach(r => { r.dibuat_pada = new Date(new Date(r.dibuat_pada).getTime() - ms).toISOString(); }); }
+    else if (url.pathname === '/otp-expire') db.otp_email.forEach(r => { r.kedaluwarsa = new Date(Date.now() - 1000).toISOString(); });
     else if (url.pathname === '/deactivate') { const w = db.warga.find(x => x.nik === url.searchParams.get('nik')); if (w) db.akun.find(a => a.id === w.akun_id).aktif = false; }
-    else if (url.pathname === '/state') return res.end(JSON.stringify({ reset: db.reset_password.map(r => ({ hash: r.token_hash, dipakai: !!r.dipakai_pada, kedaluwarsa: r.kedaluwarsa })), akun: db.akun.map(a => ({ id: a.id, sesi_sah_sejak: a.sesi_sah_sejak })) }));
+    else if (url.pathname === '/state') return res.end(JSON.stringify({ reset: db.reset_password.map(r => ({ hash: r.token_hash, dipakai: !!r.dipakai_pada, kedaluwarsa: r.kedaluwarsa })), otp: db.otp_email.map(r => ({ email: r.email, hash: r.kode_hash, dipakai: !!r.dipakai_pada, percobaan: r.percobaan })), akun: db.akun.map(a => ({ id: a.id, email: a.email, sesi_sah_sejak: a.sesi_sah_sejak })) }));
     res.end('{"ok":true}');
 }).listen(Number(process.env.FAKE_DB_PORT), '127.0.0.1').unref();

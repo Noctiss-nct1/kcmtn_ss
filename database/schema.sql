@@ -35,7 +35,7 @@ DECLARE
     n BIGINT;
 BEGIN
     FOREACH t IN ARRAY ARRAY[
-        'reset_password', 'riwayat_pengajuan', 'lampiran_pengajuan', 'pengajuan', 'jenis_surat', 'petugas', 'warga', 'akun',
+        'otp_email', 'reset_password', 'riwayat_pengajuan', 'lampiran_pengajuan', 'pengajuan', 'jenis_surat', 'petugas', 'warga', 'akun',
         'application_timeline', 'application_attachments', 'applications', 'letter_types', 'users'
     ]
     LOOP
@@ -57,6 +57,7 @@ DROP FUNCTION IF EXISTS ubah_status_pengajuan(TEXT, TEXT, TEXT, UUID, TEXT, TEXT
 DROP SEQUENCE IF EXISTS letter_number_seq;
 DROP SEQUENCE IF EXISTS urutan_nomor_surat;
 
+DROP TABLE IF EXISTS otp_email CASCADE;
 DROP TABLE IF EXISTS reset_password CASCADE;
 DROP TABLE IF EXISTS riwayat_pengajuan CASCADE;
 DROP TABLE IF EXISTS lampiran_pengajuan CASCADE;
@@ -215,6 +216,18 @@ CREATE TABLE reset_password (
     CONSTRAINT reset_password_token_unik UNIQUE (token_hash)
 );
 CREATE INDEX reset_password_akun_idx ON reset_password (akun_id);
+
+-- OTP EMAIL: kode 6 digit saat mendaftar atau mengganti email (disimpan sebagai HMAC), berlaku 10 menit.
+CREATE TABLE otp_email (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email         VARCHAR(100) NOT NULL,
+    kode_hash     CHAR(64) NOT NULL,
+    percobaan     SMALLINT NOT NULL DEFAULT 0,
+    kedaluwarsa   TIMESTAMPTZ NOT NULL,
+    dipakai_pada  TIMESTAMPTZ,
+    dibuat_pada   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX otp_email_idx ON otp_email (email, dibuat_pada DESC);
 
 COMMENT ON TABLE akun IS 'Data login (email, password_hash, peran). Data diri ada di tabel warga / petugas.';
 COMMENT ON TABLE warga IS 'Data penduduk yang mendaftar sebagai pemohon surat.';
@@ -379,8 +392,9 @@ ALTER TABLE pengajuan          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lampiran_pengajuan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE riwayat_pengajuan  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE reset_password     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE otp_email          ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON TABLE akun, warga, petugas, jenis_surat, pengajuan, lampiran_pengajuan, riwayat_pengajuan, reset_password
+REVOKE ALL ON TABLE akun, warga, petugas, jenis_surat, pengajuan, lampiran_pengajuan, riwayat_pengajuan, reset_password, otp_email
     FROM anon, authenticated;
 
 COMMIT;

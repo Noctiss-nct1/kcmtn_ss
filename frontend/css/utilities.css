@@ -1045,6 +1045,16 @@
 
 .auth-register-link:hover { color: var(--cyan-700); text-decoration: underline; }
 
+.auth-register-link:disabled { color: var(--gray-500); cursor: default; text-decoration: none; }
+
+/* Captcha Cloudflare Turnstile: ruang disiapkan supaya tombol tidak melompat saat kotaknya muncul */
+.captcha-box { min-height: 65px; margin-bottom: 1rem; }
+
+/* Daftar: langkah kode verifikasi email */
+.otp-email { font-weight: 700; color: var(--gray-700); overflow-wrap: anywhere; }
+.otp-input { text-align: center; font-size: 1.5rem; font-weight: 700; letter-spacing: 0.4em; }
+.otp-actions { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.84rem; }
+
 /* Cek Keaslian Surat: layanan publik tanpa login */
 .auth-public { margin-top: 1.1rem; }
 

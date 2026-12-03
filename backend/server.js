@@ -19,6 +19,9 @@ const bcrypt = require('bcryptjs');
 const { createClient } = require('@supabase/supabase-js');
 const { waitUntil } = require('@vercel/functions');
 const { cleanupOrphanUploads } = require('./scripts/cleanup-uploads');
+const { sendMail, buildResetEmail, buildOtpEmail } = require('./mailer');
+const { OTP_TTL_MIN, looksLikeOtp, issueOtp, discardOtp, useOtp } = require('./otp');
+const captcha = require('./captcha');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -67,15 +70,22 @@ app.use(cors({
 // CSP ketat untuk script: TANPA 'unsafe-inline' & tanpa eval. Semua handler memakai data-onclick dst (js/core/actions.js),
 // jadi HTML yang tersisip penyerang (onclick=, onerror=, <script>, javascript:) tidak akan dieksekusi browser.
 // 'unsafe-inline' hanya tersisa di style-src (atribut style="..." dipakai di banyak template).
+// Cloudflare Turnstile (captcha) hanya diizinkan bila diaktifkan.
+const TURNSTILE_SRC = captcha.isEnabled() ? ' https://challenges.cloudflare.com' : '';
+if (!captcha.isEnabled() && (process.env.TURNSTILE_SITE_KEY || process.env.TURNSTILE_SECRET_KEY)) {
+    console.warn('⚠️  Captcha TIDAK aktif: TURNSTILE_SITE_KEY dan TURNSTILE_SECRET_KEY harus diisi keduanya.');
+} else if (!captcha.isEnabled() && IS_PROD) {
+    console.warn('⚠️  Captcha TIDAK aktif: daftar dan lupa password belum terlindung dari bot (lihat .env.example).');
+}
 const CSP = [
     "default-src 'self'",
-    "script-src 'self' https://cdnjs.cloudflare.com",
+    `script-src 'self' https://cdnjs.cloudflare.com${TURNSTILE_SRC}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
     "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
     "img-src 'self' data: blob: https:",
     "connect-src 'self'",
     "object-src 'none'",
-    "frame-src 'none'",
+    `frame-src ${TURNSTILE_SRC.trim() || "'none'"}`,
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'"
@@ -306,7 +316,7 @@ function tokenFor(akun, ingat = false, iat) {
 //    Isi PUBLIC_URL di .env (mis. https://esurat.sangasanga.go.id) agar QR selalu mengarah ke domain asli,
 //    bukan localhost / alamat tempat surat kebetulan dicetak.
 const PUBLIC_URL = /^https?:\/\//i.test(process.env.PUBLIC_URL || '') ? process.env.PUBLIC_URL.replace(/\/+$/, '') : '';
-app.get('/api/public-config', (req, res) => res.json({ publicUrl: PUBLIC_URL }));
+app.get('/api/public-config', (req, res) => res.json({ publicUrl: PUBLIC_URL, turnstileSiteKey: captcha.siteKey() }));
 
 // 1. Health Check
 app.get('/api/health', async (req, res) => {
@@ -319,7 +329,44 @@ app.get('/api/health', async (req, res) => {
 });
 
 // 2. Auth: Register Warga (membuat akun + data warga dalam satu transaksi lewat fungsi daftar_warga)
-app.post('/api/auth/register', rateLimit('register', 10, 60 * 60 * 1000), async (req, res) => {
+//    Email opsional. Bila diisi, harus dibuktikan dengan kode OTP:
+//    permintaan tanpa `otp` -> kode dikirim ke email (202, akun BELUM dibuat); permintaan dengan `otp` -> akun dibuat.
+const registerLimit = rateLimit('register', 10, 60 * 60 * 1000);
+const registerOtpLimit = rateLimit('register-otp', 30, 60 * 60 * 1000); // jatah sendiri: salah ketik kode tidak menghabiskan jatah daftar
+const isOtpStep = (body) => !!(body && str(body.email, 100) && str(body.otp, 10)); // memasukkan kode, bukan meminta akun/kode baru
+const limitRegister = (req, res, next) => (isOtpStep(req.body) ? registerOtpLimit : registerLimit)(req, res, next);
+
+const OTP_ERRORS = {
+    hangus: () => 'Kode verifikasi sudah tidak berlaku. Silakan kirim ulang kode.',
+    terkunci: () => 'Kode sudah terlalu sering salah dimasukkan. Silakan kirim ulang kode.',
+    bentrok: () => 'Kode sedang diperiksa. Coba sekali lagi.',
+    salah: (r) => `Kode verifikasi salah. Sisa ${r.sisa} kali percobaan.`
+};
+
+// Kirim kode ke email yang akan dipakai (saat daftar atau ganti email). Menjawab 202: belum ada yang disimpan.
+async function sendOtp(res, email, tujuan) {
+    const r = await issueOtp(supabase, JWT_SECRET, email);
+    if (r.status === 'tunggu') {
+        res.setHeader('Retry-After', r.retryAfter);
+        const lama = r.retryAfter > 90 ? `${Math.ceil(r.retryAfter / 60)} menit` : `${r.retryAfter} detik`;
+        return res.status(429).json({ error: `Kode baru belum bisa dikirim. Coba lagi dalam ${lama}.` });
+    }
+    if (r.status === 'aktif') {
+        return res.status(202).json({ otpRequired: true, retryAfter: r.retryAfter, message: 'Gunakan kode terakhir yang sudah dikirim ke email Anda.' });
+    }
+    try {
+        // ditunggu (bukan waitUntil): pengguna harus tahu bila kodenya tidak terkirim
+        await sendMail({ to: email, ...buildOtpEmail({ kode: r.kode, menit: OTP_TTL_MIN, tujuan }) });
+    } catch (err) {
+        console.error(`[otp ${tujuan}] gagal mengirim kode:`, err.message);
+        await discardOtp(supabase, email, r.hash);
+        const saran = tujuan === 'daftar' ? 'kosongkan kolom email untuk mendaftar tanpa email' : 'kembalikan email lama untuk menyimpan data lainnya';
+        return res.status(503).json({ error: `Kode verifikasi gagal dikirim. Coba lagi nanti, atau ${saran}.` });
+    }
+    res.status(202).json({ otpRequired: true, retryAfter: r.retryAfter, message: 'Kode verifikasi sudah dikirim. Periksa kotak masuk dan folder spam.' });
+}
+
+app.post('/api/auth/register', limitRegister, async (req, res) => {
     try {
         const nik = str(req.body.nik, 16);
         const nama = str(req.body.nama, 100);
@@ -333,11 +380,23 @@ app.post('/api/auth/register', rateLimit('register', 10, 60 * 60 * 1000), async 
         if (noHp && !/^[0-9+\-\s]{8,20}$/.test(noHp)) return res.status(400).json({ error: 'Format nomor HP tidak valid.' });
         if (password.length < 8 || password.length > 72) return res.status(400).json({ error: 'Password harus 8-72 karakter.' });
 
+        // Pemeriksaan dilakukan SEBELUM melihat database, supaya bot tidak bisa mengecek NIK/email mana yang terdaftar:
+        // langkah memasukkan kode dibuktikan dengan kodenya, selain itu harus lolos captcha.
+        if (isOtpStep(req.body)) {
+            const otp = str(req.body.otp, 10);
+            if (!looksLikeOtp(otp)) return res.status(400).json({ error: 'Kode verifikasi harus 6 digit angka.' });
+            const cek = await useOtp(supabase, JWT_SECRET, email, otp);
+            if (!cek.ok) return res.status(400).json({ error: OTP_ERRORS[cek.alasan](cek) });
+        } else if (!(await captcha.passCaptcha(req, res))) return;
+
         const { data: dupNik } = await supabase.from('warga').select('id').eq('nik', nik).maybeSingle();
         if (dupNik) return res.status(400).json({ error: 'NIK sudah terdaftar di sistem.' });
         if (email) {
             const { data: dupMail } = await supabase.from('akun').select('id').eq('email', email).maybeSingle();
             if (dupMail) return res.status(400).json({ error: 'Email sudah terdaftar di sistem.' });
+
+            // kode baru dikirim setelah semua isian sah, supaya tidak terbuang untuk pendaftaran yang pasti gagal
+            if (!isOtpStep(req.body)) return await sendOtp(res, email, 'daftar');
         }
 
         const { data: ids, error } = await supabase.rpc('daftar_warga', {
@@ -363,6 +422,18 @@ app.post('/api/auth/register', rateLimit('register', 10, 60 * 60 * 1000), async 
 });
 
 // 3. Auth: Login (warga: NIK/email, petugas: NIP/email)
+//    Captcha baru diminta setelah beberapa kali gagal, per identitas (menahan tebakan dari banyak IP)
+//    maupun per IP (menahan satu IP yang mencoba banyak identitas).
+const LOGIN_FAIL_WINDOW = 15 * 60 * 1000;
+const CAPTCHA_AFTER_ID = 3;
+const CAPTCHA_AFTER_IP = 5;
+function loginTries(key) {
+    const now = Date.now();
+    let b = buckets.get(key);
+    if (!b || b.resetAt < now) { b = { count: 0, resetAt: now + LOGIN_FAIL_WINDOW }; buckets.set(key, b); }
+    return b;
+}
+
 app.post('/api/auth/login',
     rateLimit('login', 10, 15 * 60 * 1000, req => `${req.ip}:${str(req.body && req.body.identifier, 40).toLowerCase()}`),
     async (req, res) => {
@@ -373,9 +444,19 @@ app.post('/api/auth/login',
 
             if (!identifier || !password) return res.status(400).json({ error: 'Identitas dan password wajib diisi.' });
 
+            const idKey = `login-id:${req.body.role === 'admin' ? 'admin' : 'warga'}:${identifier.replace(/\s+/g, '').toLowerCase()}`;
+            const perId = loginTries(idKey), perIp = loginTries(`login-ip:${req.ip}`);
+            const butuhCaptcha = () => captcha.isEnabled() && (perId.count >= CAPTCHA_AFTER_ID || perIp.count >= CAPTCHA_AFTER_IP);
+            const diminta = butuhCaptcha();
+            // dihitung sebagai gagal SEJAK AWAL (dikembalikan bila berhasil), agar tebakan serentak tidak lolos tanpa captcha
+            perId.count++; perIp.count++;
+            if (diminta && !(await captcha.passCaptcha(req, res))) return;
+
             const akun = await findAkunForLogin(req.body.role === 'admin', identifier);
             const ok = await bcrypt.compare(password, akun ? akun.password_hash : DUMMY_HASH);
-            if (!akun || !ok) return res.status(401).json({ error: GENERIC });
+            if (!akun || !ok) return res.status(401).json({ error: GENERIC, captchaRequired: butuhCaptcha() });
+            buckets.delete(idKey);
+            perIp.count--;
 
             await supabase.from('akun').update({ terakhir_login: new Date().toISOString() }).eq('id', akun.id);
             res.json({ message: 'Login berhasil', token: tokenFor(akun, req.body.remember === true), user: mapUserOut(akun) });
@@ -429,6 +510,16 @@ app.post('/api/auth/logout-all', requireAuth, async (req, res) => {
 });
 
 // 3b2. Profil: warga/petugas hanya boleh mengubah data dirinya sendiri (NIK/NIP/peran TIDAK bisa diubah)
+//      Mengganti email ke alamat baru harus dibuktikan dengan kode OTP, sama seperti saat daftar.
+const emailOtpSendLimit = rateLimit('email-otp', 10, 60 * 60 * 1000, req => req.user.sub); // satu akun tidak bisa menyebar kode ke banyak alamat
+const emailOtpCheckLimit = rateLimit('email-otp-cek', 30, 60 * 60 * 1000, req => req.user.sub);
+// jalankan pembatas dari dalam handler; false = permintaan sudah dijawab 429
+function allowed(limiter, req, res) {
+    let ok = false;
+    limiter(req, res, () => { ok = true; });
+    return ok;
+}
+
 app.patch('/api/users/me', requireAuth, async (req, res) => {
     try {
         const b = req.body || {};
@@ -486,13 +577,26 @@ app.patch('/api/users/me', requireAuth, async (req, res) => {
 
         if (Object.keys(prof).length === 0 && Object.keys(akunUpd).length === 0) return res.status(400).json({ error: 'Tidak ada data yang diubah.' });
 
-        const now = new Date().toISOString();
-        if (Object.keys(prof).length) {
-            const { error } = await supabase.from(isPetugas ? 'petugas' : 'warga').update({ ...prof, diubah_pada: now }).eq('akun_id', akun.id);
-            if (error) throw error;
+        // email lama yang tetap sama atau email yang dikosongkan tidak perlu kode
+        const emailBaru = akunUpd.email && akunUpd.email !== akun.email ? akunUpd.email : '';
+        if (emailBaru) {
+            const otp = str(b.otp, 10);
+            if (!allowed(otp ? emailOtpCheckLimit : emailOtpSendLimit, req, res)) return;
+            if (!otp) return await sendOtp(res, emailBaru, 'ganti-email');
+            if (!looksLikeOtp(otp)) return res.status(400).json({ error: 'Kode verifikasi harus 6 digit angka.' });
+            const cek = await useOtp(supabase, JWT_SECRET, emailBaru, otp);
+            if (!cek.ok) return res.status(400).json({ error: OTP_ERRORS[cek.alasan](cek) });
         }
+
+        const now = new Date().toISOString();
+        // email disimpan lebih dulu: bila ternyata baru saja dipakai akun lain, tidak ada data yang berubah setengah
         if (Object.keys(akunUpd).length) {
             const { error } = await supabase.from('akun').update({ ...akunUpd, diubah_pada: now }).eq('id', akun.id);
+            if (error && error.code === '23505') return res.status(400).json({ error: 'Email sudah dipakai akun lain.' });
+            if (error) throw error;
+        }
+        if (Object.keys(prof).length) {
+            const { error } = await supabase.from(isPetugas ? 'petugas' : 'warga').update({ ...prof, diubah_pada: now }).eq('akun_id', akun.id);
             if (error) throw error;
         }
         res.json({ message: 'Profil berhasil diperbarui', user: mapUserOut(await loadAkun(akun.id)) });
@@ -554,12 +658,12 @@ app.patch('/api/auth/password', requireAuth, rateLimit('chgpass', 10, 15 * 60 * 
 
 // 3c. Lupa password (warga): kirim tautan reset ke email terdaftar.
 //     Jawaban SELALU sama, apa pun hasilnya, supaya orang luar tidak bisa menebak NIK/email mana yang terdaftar.
-const { sendMail, buildResetEmail } = require('./mailer');
 const { RESET_TTL_MIN, newToken, hashToken, looksLikeToken } = require('./reset-token');
 const FORGOT_REPLY = { message: 'Jika akun terdaftar dan memiliki email, tautan reset password sudah dikirim. Periksa kotak masuk dan folder spam.' };
 
 app.post('/api/auth/forgot',
     rateLimit('forgot-ip', 10, 60 * 60 * 1000),
+    async (req, res, next) => { if (await captcha.passCaptcha(req, res)) next(); },
     rateLimit('forgot-id', 3, 60 * 60 * 1000, req => str(req.body && req.body.identifier, 100).toLowerCase()),
     async (req, res) => {
         try {

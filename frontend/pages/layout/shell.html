@@ -315,6 +315,7 @@
                         <div class="auth-caps hidden" data-caps><i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="modal.login.caps">Caps Lock sedang aktif</span></div>
                     </div>
 
+                    <div class="captcha-box hidden" id="captchaLoginUser"></div>
                     <div class="auth-error hidden" id="loginErrUser" role="alert"></div>
 
                     <div class="auth-flex-row">
@@ -356,6 +357,7 @@
                         <div class="auth-caps hidden" data-caps><i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="modal.login.caps">Caps Lock sedang aktif</span></div>
                     </div>
 
+                    <div class="captcha-box hidden" id="captchaLoginAdmin"></div>
                     <div class="auth-error hidden" id="loginErrAdmin" role="alert"></div>
 
                     <div class="auth-flex-row">
@@ -406,8 +408,9 @@
                         <input type="text" id="regNama" class="form-input" placeholder="Nama lengkap Anda" minlength="3" autocomplete="name" required>
                     </div>
                     <div class="form-group mb-3">
-                        <label class="form-label">Email Active <span class="required">*</span></label>
-                        <input type="email" id="regEmail" class="form-input" placeholder="email@domain.com" autocomplete="email" required>
+                        <label class="form-label" for="regEmail" data-i18n="modal.register.email">Email (opsional)</label>
+                        <input type="email" id="regEmail" class="form-input" placeholder="email@domain.com" maxlength="100" autocomplete="email">
+                        <p class="text-xs text-slate-500 mt-1" data-i18n="modal.register.emailHint">Jika diisi, kami kirim kode verifikasi ke email ini. Email juga dipakai bila Anda lupa password.</p>
                     </div>
                     <div class="form-group mb-3">
                         <label class="form-label"><span data-i18n="form.noHp">Nomor WhatsApp / HP</span> <span class="required">*</span></label>
@@ -419,10 +422,65 @@
                             minlength="8" maxlength="72" autocomplete="new-password" required>
                         <p class="text-xs text-slate-500 mt-1">Minimal 8 karakter. Gunakan kombinasi huruf dan angka.</p>
                     </div>
+                    <div class="captcha-box hidden" id="captchaRegister"></div>
                     <div class="auth-error hidden" id="regErr" role="alert"></div>
-                    <button type="submit" class="btn btn-primary w-full btn-lg">
-                        <i class="fa-solid fa-user-check"></i> <span data-i18n="modal.register.btn">Daftar Sekarang</span>
+                    <button type="submit" class="btn btn-primary w-full btn-lg auth-submit">
+                        <span class="btn-label"><i class="fa-solid fa-user-check"></i> <span data-i18n="modal.register.btn">Daftar Sekarang</span></span>
+                        <span class="btn-loading"><i class="fa-solid fa-spinner fa-spin"></i> <span data-i18n="modal.login.loading">Memproses...</span></span>
                     </button>
+                </form>
+
+                <!-- Langkah 2 (hanya bila email diisi): masukkan kode OTP yang dikirim ke email -->
+                <form id="formRegisterOtp" class="hidden" novalidate data-onsubmit="app.handleRegisterOtpSubmit(event)">
+                    <p class="text-sm text-slate-600 mb-2" data-i18n="modal.otp.desc">Akun belum dibuat. Masukkan kode 6 digit untuk email berikut:</p>
+                    <p class="otp-email mb-3" id="regOtpEmail"></p>
+                    <div class="form-group mb-3">
+                        <label class="form-label" for="regOtp" data-i18n="modal.otp.label">Kode Verifikasi</label>
+                        <input type="text" id="regOtp" class="form-input otp-input" inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
+                    </div>
+                    <div class="auth-error hidden" id="regOtpErr" role="alert"></div>
+                    <div class="auth-ok hidden" id="regOtpOk" role="status"></div>
+                    <button type="submit" class="btn btn-primary w-full btn-lg auth-submit">
+                        <span class="btn-label"><i class="fa-solid fa-check"></i> <span data-i18n="modal.otp.btn">Verifikasi &amp; Daftar</span></span>
+                        <span class="btn-loading"><i class="fa-solid fa-spinner fa-spin"></i> <span data-i18n="modal.login.loading">Memproses...</span></span>
+                    </button>
+                    <div class="otp-actions">
+                        <button type="button" class="auth-register-link" data-onclick="app.backToRegisterForm()" data-i18n="modal.otp.back">Ubah data</button>
+                        <button type="button" class="auth-register-link" id="regOtpResend" data-onclick="app.resendRegisterOtp()">Kirim ulang kode</button>
+                    </div>
+                    <div class="captcha-box hidden mt-1" id="captchaOtp"></div>
+                    <p class="auth-hint" data-i18n="modal.otp.hint">Tidak menerima kode? Periksa folder spam, atau pilih Ubah data untuk memperbaiki atau mengosongkan email.</p>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL KODE OTP SAAT GANTI EMAIL (dibuka dari Pengaturan) ========== -->
+    <div class="modal-backdrop" id="emailOtpModal">
+        <div class="modal-content modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-envelope-circle-check text-emerald-600"></i> <span data-i18n="modal.emailOtp.title">Verifikasi Email Baru</span></h3>
+                <button class="modal-close" aria-label="Tutup" data-onclick="app.batalEmailOtp()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="formEmailOtp" novalidate data-onsubmit="app.handleEmailOtpSubmit(event)">
+                    <p class="text-sm text-slate-600 mb-2" data-i18n="modal.emailOtp.desc">Perubahan belum disimpan. Masukkan kode 6 digit untuk email berikut:</p>
+                    <p class="otp-email mb-3" id="emailOtpAlamat"></p>
+                    <div class="form-group mb-3">
+                        <label class="form-label" for="emailOtp" data-i18n="modal.otp.label">Kode Verifikasi</label>
+                        <input type="text" id="emailOtp" class="form-input otp-input" inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
+                    </div>
+                    <div class="auth-error hidden" id="emailOtpErr" role="alert"></div>
+                    <div class="auth-ok hidden" id="emailOtpOk" role="status"></div>
+                    <button type="submit" class="btn btn-primary w-full btn-lg auth-submit">
+                        <span class="btn-label"><i class="fa-solid fa-check"></i> <span data-i18n="modal.emailOtp.btn">Verifikasi &amp; Simpan</span></span>
+                        <span class="btn-loading"><i class="fa-solid fa-spinner fa-spin"></i> <span data-i18n="modal.login.loading">Memproses...</span></span>
+                    </button>
+                    <div class="otp-actions">
+                        <button type="button" class="auth-register-link" data-onclick="app.batalEmailOtp()" data-i18n="modal.emailOtp.cancel">Batal</button>
+                        <button type="button" class="auth-register-link" id="emailOtpResend" data-onclick="app.resendEmailOtp()">Kirim ulang kode</button>
+                    </div>
+                    <p class="auth-hint" data-i18n="modal.emailOtp.hint">Tidak menerima kode? Periksa folder spam, atau batalkan lalu perbaiki alamat email.</p>
                 </form>
             </div>
         </div>
@@ -443,6 +501,7 @@
                         <input type="text" id="forgotInput" class="form-input" data-i18n-placeholder="modal.forgot.ph"
                             placeholder="Masukkan NIK atau email Anda" autocomplete="username">
                     </div>
+                    <div class="captcha-box hidden" id="captchaForgot"></div>
                     <div class="auth-error hidden" id="forgotErr" role="alert"></div>
                     <div class="auth-ok hidden" id="forgotOk" role="status"></div>
                     <button type="submit" class="btn btn-primary w-full btn-lg auth-submit">
@@ -681,6 +740,7 @@
     <script src="js/core/lapisan.js?v=4.2"></script>
     <script src="js/core/select.js?v=4.2"></script>
     <script src="js/core/tanggal.js?v=4.2"></script>
+    <script src="js/core/captcha.js?v=4.2"></script>
     <script src="js/core/app.js?v=4.2"></script>
     <script src="js/core/pwa.js?v=4.2"></script>
 

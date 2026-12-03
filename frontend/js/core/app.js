@@ -677,15 +677,27 @@ class App {
         const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
         if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('is-loading'); }
 
+        const captchaBox = isAdmin ? 'captchaLoginAdmin' : 'captchaLoginUser';
+        this._loginCaptcha = this._loginCaptcha || {};
+        const masuk = (captchaToken) => window.api.login(identifier, password, isAdmin ? 'admin' : 'citizen', remember, captchaToken);
+
         try {
-            const user = await window.api.login(identifier, password, isAdmin ? 'admin' : 'citizen', remember);
+            // captcha hanya dipakai setelah server memintanya
+            const user = this._loginCaptcha[which] ? await Captcha.pakai(captchaBox, masuk) : await masuk('');
+            this._loginCaptcha[which] = false;
+            document.getElementById(captchaBox)?.classList.add('hidden');
             if (passEl) passEl.value = '';
             this.applyAuthenticatedUser(user);
             this.closeModal('loginModal');
             this.showSuccess(t('ok.login.title'), t('ok.login.line').replace('{nama}', user.nama));
         } catch (err) {
             this.setLoginError(which, err.message || t('modal.login.errFail'));
-            if (passEl) { passEl.value = ''; passEl.focus(); }
+            if (err.captchaRequired) {
+                this._loginCaptcha[which] = true;
+                this.pasangCaptcha(captchaBox, msg => this.setLoginError(which, msg));
+            }
+            // password dihapus hanya bila memang salah; bila yang kurang captcha, tidak perlu diketik ulang
+            if (passEl && !(err.captchaRequired && err.status !== 401)) { passEl.value = ''; passEl.focus(); }
         } finally {
             if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('is-loading'); }
         }
@@ -716,6 +728,7 @@ class App {
         this.currentRole = 'citizen';
         this.updateRoleUI();
         this.closeModal('logoutModal');
+        this.batalEmailOtp();
         this.requireLogin();
         this.showToast('Sesi Anda telah berakhir. Silakan login kembali.', 'warning');
     }
@@ -775,16 +788,13 @@ class App {
         }
 
         const submitBtn = form.querySelector('button[type="submit"]');
-        if (submitBtn) submitBtn.disabled = true;
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('is-loading'); }
 
         try {
-            const user = await window.api.register({ nik, nama, email, noHp, password });
-            const passEl = document.getElementById('regPass');
-            if (passEl) passEl.value = '';
-            this.applyAuthenticatedUser(user);
-            this.closeModal('registerModal');
-            this.closeModal('loginModal');
-            this.showSuccess(t('ok.reg.title'), t('ok.reg.line').replace('{nama}', user.nama));
+            const payload = { nik, nama, email, noHp, password };
+            const res = await Captcha.pakai('captchaRegister', captchaToken => window.api.register({ ...payload, captchaToken }));
+            if (res.otpRequired) this.showRegisterOtp(payload, res);
+            else this.finishRegister(res.user);
         } catch (err) {
             const msg = err.message || 'Pendaftaran gagal. Coba lagi.';
             // kesalahan yang menyangkut satu kolom ditampilkan tepat di bawah kolom itu
@@ -792,7 +802,104 @@ class App {
             else if (/email/i.test(msg) && /terdaftar|valid/i.test(msg)) { Validasi.tampil(document.getElementById('regEmail'), msg); Validasi.fokus(document.getElementById('regEmail')); }
             else this._setBox('regErr', msg);
         } finally {
-            if (submitBtn) submitBtn.disabled = false;
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('is-loading'); }
+        }
+    }
+
+    finishRegister(user) {
+        const passEl = document.getElementById('regPass');
+        if (passEl) passEl.value = '';
+        this.backToRegisterForm();
+        this._regPayload = null;
+        this.applyAuthenticatedUser(user);
+        this.closeModal('registerModal');
+        this.closeModal('loginModal');
+        this.showSuccess(t('ok.reg.title'), t('ok.reg.line').replace('{nama}', user.nama));
+    }
+
+    // ---- Daftar langkah 2: kode OTP yang dikirim ke email ----
+    showRegisterOtp(payload, res) {
+        this._regPayload = payload;
+        document.getElementById('formRegister')?.classList.add('hidden');
+        document.getElementById('formRegisterOtp')?.classList.remove('hidden');
+        const mail = document.getElementById('regOtpEmail');
+        if (mail) mail.textContent = payload.email;
+        const input = document.getElementById('regOtp');
+        if (input) { input.value = ''; input.focus(); }
+        this._setBox('regOtpErr', '');
+        this._setBox('regOtpOk', res.message);
+        this._startOtpCountdown('regOtpResend', res.retryAfter);
+        this.pasangCaptcha('captchaOtp', msg => this._setBox('regOtpErr', msg)); // dipakai bila minta kirim ulang
+    }
+
+    backToRegisterForm() {
+        this._stopOtpCountdown('regOtpResend');
+        document.getElementById('formRegisterOtp')?.classList.add('hidden');
+        document.getElementById('formRegister')?.classList.remove('hidden');
+    }
+
+    _stopOtpCountdown(btnId) {
+        clearInterval((this._otpTimers || {})[btnId]);
+    }
+
+    // tombol "Kirim ulang" dinonaktifkan selama jeda yang diminta server
+    _startOtpCountdown(btnId, seconds) {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        this._stopOtpCountdown(btnId);
+        this._otpTimers = this._otpTimers || {};
+        const until = Date.now() + (Number(seconds) || 0) * 1000; // dihitung dari jam, tetap tepat setelah tab ditinggal
+        const tick = () => {
+            const left = Math.ceil((until - Date.now()) / 1000);
+            if (left <= 0) {
+                this._stopOtpCountdown(btnId);
+                btn.disabled = false;
+                btn.textContent = t('modal.otp.resend');
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = t('modal.otp.resendWait').replace('{waktu}', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+        };
+        this._otpTimers[btnId] = setInterval(tick, 1000);
+        tick();
+    }
+
+    async handleRegisterOtpSubmit(e) {
+        e.preventDefault();
+        if (!this._regPayload) return this.backToRegisterForm();
+        const input = document.getElementById('regOtp');
+        const otp = (input?.value || '').replace(/\D/g, ''); // kode yang ditempel boleh berisi spasi
+        this._setBox('regOtpErr', '');
+        this._setBox('regOtpOk', '');
+        if (otp.length !== 6) { this._setBox('regOtpErr', t('modal.otp.errFormat')); return; }
+
+        const btn = e.target.querySelector('button[type="submit"]');
+        if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
+        try {
+            const res = await window.api.register({ ...this._regPayload, otp });
+            this.finishRegister(res.user);
+        } catch (err) {
+            this._setBox('regOtpErr', err.message || t('modal.login.errFail'));
+            if (input) { input.value = ''; input.focus(); }
+        } finally {
+            if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
+        }
+    }
+
+    async resendRegisterOtp() {
+        if (!this._regPayload) return this.backToRegisterForm();
+        const btn = document.getElementById('regOtpResend');
+        if (btn) btn.disabled = true;
+        this._setBox('regOtpErr', '');
+        this._setBox('regOtpOk', '');
+        try {
+            const payload = this._regPayload;
+            const res = await Captcha.pakai('captchaOtp', captchaToken => window.api.register({ ...payload, captchaToken }));
+            this._setBox('regOtpOk', res.message);
+            this._startOtpCountdown('regOtpResend', res.retryAfter);
+        } catch (err) {
+            this._setBox('regOtpErr', err.message || t('modal.login.errFail'));
+            if (btn) btn.disabled = false;
         }
     }
 
@@ -828,7 +935,7 @@ class App {
         const btn = e.target.querySelector('button[type="submit"]');
         if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
         try {
-            const res = await window.api.forgotPassword(identifier);
+            const res = await Captcha.pakai('captchaForgot', captchaToken => window.api.forgotPassword(identifier, captchaToken));
             this._setBox('forgotOk', res.message);
         } catch (err) {
             this._setBox('forgotErr', err.message || t('modal.login.errFail'));
@@ -880,6 +987,13 @@ class App {
     openModal(modalId) {
         const modal = document.getElementById(modalId);
         if (modal) modal.classList.add('active');
+        // pemeriksaan captcha dimulai begitu jendela dibuka, jadi biasanya sudah selesai saat tombol ditekan
+        if (modalId === 'registerModal') this.pasangCaptcha('captchaRegister', msg => this._setBox('regErr', msg));
+        if (modalId === 'forgotPasswordModal') this.pasangCaptcha('captchaForgot', msg => this._setBox('forgotErr', msg));
+    }
+
+    pasangCaptcha(idKotak, tampilkanGalat) {
+        Captcha.pasang(idKotak).catch(err => tampilkanGalat(err.message));
     }
 
     closeModal(modalId) {
@@ -1189,18 +1303,88 @@ class App {
             pekerjaan: document.getElementById('settingsPekerjaan')?.value.trim() || ''
         };
         // NIK/NIP tidak dapat diubah dari sini (server mengabaikannya).
+        const btn = e.target.querySelector('button[type="submit"]');
+        if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
         try {
-            const user = await window.api.updateProfile(fields);
-            if (user.role === 'admin') {
-                store.saveAdminUser({ nama: user.nama, email: user.email || '', noHp: user.noHp || '', alamat: user.alamat || '', foto: user.foto || '' });
-            } else {
-                store.saveCurrentUser(user);
-            }
-            this.syncUserToFormInputs();
-            this.updateRoleUI();
-            this.showSuccess(t('ok.profil.title'));
+            const res = await window.api.updateProfile(fields);
+            if (res.otpRequired) this.showEmailOtp(fields, res);
+            else this.finishSaveProfile(res.user);
         } catch (err) {
             this.showToast(esc(err.message || 'Gagal menyimpan profil.'), 'error');
+        } finally {
+            if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
+        }
+    }
+
+    finishSaveProfile(user) {
+        if (user.role === 'admin') {
+            store.saveAdminUser({ nama: user.nama, email: user.email || '', noHp: user.noHp || '', alamat: user.alamat || '', foto: user.foto || '' });
+        } else {
+            store.saveCurrentUser(user);
+        }
+        this.syncUserToFormInputs();
+        this.updateRoleUI();
+        this.showSuccess(t('ok.profil.title'));
+    }
+
+    // ---- SETTINGS: kode OTP saat mengganti email ----
+    showEmailOtp(fields, res) {
+        this._profilPending = fields;
+        const mail = document.getElementById('emailOtpAlamat');
+        if (mail) mail.textContent = fields.email.toLowerCase();
+        const input = document.getElementById('emailOtp');
+        if (input) input.value = '';
+        this._setBox('emailOtpErr', '');
+        this._setBox('emailOtpOk', res.message);
+        this.openModal('emailOtpModal');
+        this._startOtpCountdown('emailOtpResend', res.retryAfter);
+        if (input) input.focus();
+    }
+
+    batalEmailOtp() {
+        this._profilPending = null;
+        this._stopOtpCountdown('emailOtpResend');
+        this.closeModal('emailOtpModal');
+    }
+
+    async handleEmailOtpSubmit(e) {
+        e.preventDefault();
+        const pending = this._profilPending;
+        if (!pending) return this.batalEmailOtp();
+        const input = document.getElementById('emailOtp');
+        const otp = (input?.value || '').replace(/\D/g, '');
+        this._setBox('emailOtpErr', '');
+        this._setBox('emailOtpOk', '');
+        if (otp.length !== 6) { this._setBox('emailOtpErr', t('modal.otp.errFormat')); return; }
+
+        const btn = e.target.querySelector('button[type="submit"]');
+        if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
+        try {
+            const res = await window.api.updateProfile({ ...pending, otp });
+            this.batalEmailOtp();
+            this.finishSaveProfile(res.user);
+        } catch (err) {
+            this._setBox('emailOtpErr', err.message || t('modal.login.errFail'));
+            if (input) { input.value = ''; input.focus(); }
+        } finally {
+            if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
+        }
+    }
+
+    async resendEmailOtp() {
+        const pending = this._profilPending;
+        if (!pending) return this.batalEmailOtp();
+        const btn = document.getElementById('emailOtpResend');
+        if (btn) btn.disabled = true;
+        this._setBox('emailOtpErr', '');
+        this._setBox('emailOtpOk', '');
+        try {
+            const res = await window.api.updateProfile(pending);
+            this._setBox('emailOtpOk', res.message);
+            this._startOtpCountdown('emailOtpResend', res.retryAfter);
+        } catch (err) {
+            this._setBox('emailOtpErr', err.message || t('modal.login.errFail'));
+            if (btn) btn.disabled = false;
         }
     }
 

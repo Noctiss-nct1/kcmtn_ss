@@ -1,7 +1,7 @@
 // Service worker E-Surat.
 // Strategi: network-first untuk halaman/aset (selalu dapat versi terbaru, cache hanya jika offline).
 // Request /api TIDAK PERNAH di-cache (data pengajuan bersifat pribadi & harus selalu segar).
-const CACHE_NAME = 'esurat-v26';
+const CACHE_NAME = 'esurat-v29';
 const urlsToCache = ['./', './index.html', './manifest.json', './assets/logo-kukar.png'];
 
 self.addEventListener('install', event => {

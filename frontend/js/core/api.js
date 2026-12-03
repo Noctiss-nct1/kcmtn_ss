@@ -46,7 +46,9 @@ class ESuratAPI {
             if ((res.status === 404 || res.status === 405) && (!data || /Endpoint tidak ditemukan/.test(data.error || ''))) {
                 throw new ApiError('Layanan ini belum tersedia di server. Jika Anda pengelola, jalankan ulang server (npm start) lalu muat ulang halaman.', res.status);
             }
-            throw new ApiError((data && data.error) || `Permintaan gagal (${res.status}).`, res.status);
+            const error = new ApiError((data && data.error) || `Permintaan gagal (${res.status}).`, res.status);
+            error.captchaRequired = !!(data && data.captchaRequired);
+            throw error;
         }
         return data;
     }
@@ -83,16 +85,17 @@ class ESuratAPI {
     }
 
     // ---------- AUTH ----------
-    async login(identifier, password, role, remember = true) {
-        const data = await this.request('/auth/login', { method: 'POST', body: { identifier, password, role, remember } });
+    async login(identifier, password, role, remember = true, captchaToken = '') {
+        const data = await this.request('/auth/login', { method: 'POST', body: { identifier, password, role, remember, captchaToken } });
         store.setToken(data.token, remember);
         return data.user;
     }
 
+    // Dengan email tetapi tanpa payload.otp: server hanya mengirim kode (otpRequired), akun belum dibuat
     async register(payload) {
         const data = await this.request('/auth/register', { method: 'POST', body: payload });
-        store.setToken(data.token);
-        return data.user;
+        if (!data.otpRequired) store.setToken(data.token);
+        return data;
     }
 
     // Perpanjang sesi "Ingat saya" agar pengguna tidak diminta login lagi selama web masih dibuka berkala
@@ -114,9 +117,9 @@ class ESuratAPI {
         return data.user;
     }
 
+    // Email baru tanpa fields.otp: server hanya mengirim kode (otpRequired), belum ada yang disimpan
     async updateProfile(fields) {
-        const data = await this.request('/users/me', { method: 'PATCH', body: fields });
-        return data.user;
+        return this.request('/users/me', { method: 'PATCH', body: fields });
     }
 
     async setPhoto(dataUrl) {
@@ -129,8 +132,8 @@ class ESuratAPI {
         return data.user;
     }
 
-    async forgotPassword(identifier) {
-        return this.request('/auth/forgot', { method: 'POST', body: { identifier } });
+    async forgotPassword(identifier, captchaToken = '') {
+        return this.request('/auth/forgot', { method: 'POST', body: { identifier, captchaToken } });
     }
 
     async resetPassword(token, newPassword) {

@@ -33,7 +33,7 @@ test.before(async () => {
             ...process.env, PORT: String(PORT), FAKE_DB_PORT: String(DBPORT), NODE_ENV: 'test',
             JWT_SECRET: 'a'.repeat(64), SUPABASE_URL: 'https://fake.supabase.co', SUPABASE_SECRET_KEY: 'fake-key', SESSION_CACHE_MS: '0',
             // pastikan TIDAK ada email sungguhan terkirim walau .env berisi kunci penyedia
-            BREVO_API_KEY: '', RESEND_API_KEY: '', MAIL_FROM: '', PUBLIC_URL: ''
+            TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '', BREVO_API_KEY: '', RESEND_API_KEY: '', MAIL_FROM: '', PUBLIC_URL: ''
         },
         stdio: ['ignore', 'pipe', 'pipe']
     });

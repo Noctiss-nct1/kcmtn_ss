@@ -21,7 +21,7 @@ const PASS = 'E2e-Test-Pass-1', PASS2 = 'E2e-New-Pass-2';
 const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), crypto.randomBytes(48)]);
 
-let fails = 0, server = null;
+let fails = 0, server = null, out = '';
 const check = (label, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${!ok && extra ? '   -> ' + extra : ''}`); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function api(method, p, { token, body, raw, headers } = {}) {
@@ -30,6 +30,15 @@ async function api(method, p, { token, body, raw, headers } = {}) {
     const r = await fetch(B + p, { method, headers: h, body: raw || (body ? JSON.stringify(body) : undefined) });
     let j = null; try { j = await r.json(); } catch (_) { }
     return { s: r.status, j };
+}
+// daftar / ganti email: minta kode, ambil dari keluaran server (mode dev tidak mengirim email), lalu kirim ulang dengan kode
+async function denganOtp(method, p, opts) {
+    const sebelum = out.length;
+    const minta = await api(method, p, opts);
+    if (minta.s !== 202) return minta;
+    await sleep(300);
+    const kode = (/Kode verifikasi: (\d{6})/.exec(out.slice(sebelum)) || [])[1];
+    return api(method, p, { ...opts, body: { ...opts.body, otp: kode } });
 }
 const count = async (table, col, val) => (await sb.from(table).select('*', { count: 'exact', head: true }).eq(col, val)).count;
 
@@ -41,7 +50,8 @@ async function preflight() {
         jenis_surat: ['kode'],
         pengajuan: ['warga_id', 'data_pemohon', 'nomor_surat', 'kode_qr'],
         lampiran_pengajuan: ['pengajuan_id', 'path_storage'],
-        riwayat_pengajuan: ['pengajuan_id', 'langkah']
+        riwayat_pengajuan: ['pengajuan_id', 'langkah'],
+        otp_email: ['email', 'kode_hash', 'percobaan']
     };
     for (const [t, cols] of Object.entries(need)) {
         for (const c of cols) {
@@ -58,6 +68,7 @@ async function preflight() {
 
 async function cleanup() {
     console.log('\n-- membersihkan data uji --');
+    await sb.from('otp_email').delete().like('email', 'e2e-%@example.test');
     const { data: wr } = await sb.from('warga').select('id, akun_id').in('nik', Object.values(NIK));
     const { data: pt } = await sb.from('petugas').select('id, akun_id').eq('nip', NIP);
     const wids = (wr || []).map(w => w.id);
@@ -80,7 +91,8 @@ async function cleanup() {
 (async () => {
     if (!(await preflight())) { process.exitCode = 2; return; }
     await cleanup(); // sisa dari proses yang pernah terhenti
-    server = spawn(process.execPath, ['backend/server.js'], { cwd: root, env: { ...process.env, PORT: String(PORT), JWT_SECRET: crypto.randomBytes(32).toString('hex'), NODE_ENV: 'development' }, stdio: 'ignore' });
+    server = spawn(process.execPath, ['backend/server.js'], { cwd: root, env: { ...process.env, PORT: String(PORT), JWT_SECRET: crypto.randomBytes(32).toString('hex'), NODE_ENV: 'development', TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '', BREVO_API_KEY: '', RESEND_API_KEY: '', MAIL_FROM: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    server.stdout.on('data', d => { out += d; }); server.stderr.on('data', d => { out += d; });
     for (let i = 0; i < 30; i++) { await sleep(400); try { if ((await fetch(B + '/health')).ok) break; } catch (_) { } }
 
     try {
@@ -91,8 +103,8 @@ async function cleanup() {
         if (e2) throw new Error('buat petugas: ' + e2.message);
 
         // ---- registrasi: akun + warga tercipta bersamaan ----
-        const regA = await api('POST', '/auth/register', { body: { nik: NIK.a, nama: 'Warga Uji A', email: 'e2e-a@example.test', noHp: '081200000001', password: PASS } });
-        check('Registrasi warga A -> 201 + token', regA.s === 201 && regA.j.token, JSON.stringify(regA.j));
+        const regA = await denganOtp('POST', '/auth/register', { body: { nik: NIK.a, nama: 'Warga Uji A', email: 'e2e-a@example.test', noHp: '081200000001', password: PASS } });
+        check('Registrasi warga A (email + kode OTP) -> 201 + token', regA.s === 201 && regA.j.token, JSON.stringify(regA.j));
         check('Respons registrasi TIDAK memuat password/hash', regA.j && !/password|hash/i.test(JSON.stringify(regA.j)));
         const { data: wA } = await sb.from('warga').select('id, akun_id, nama').eq('nik', NIK.a).single();
         const { data: aA } = await sb.from('akun').select('peran, password_hash, aktif, email').eq('id', wA.akun_id).single();
@@ -126,7 +138,7 @@ async function cleanup() {
         await sb.from('akun').update({ aktif: true }).eq('id', wA.akun_id);
 
         // ---- profil warga lengkap (data diri dipakai pada surat) ----
-        const prof = await api('PATCH', '/users/me', { token: tokA, body: { nama: 'Warga Uji A Baru', tempatLahir: 'Samarinda', tanggalLahir: '1990-05-14', jenisKelamin: 'Laki-laki', agama: 'Islam', pekerjaan: 'Wiraswasta', alamat: 'Jl. Uji 1', rt: '001', rw: '002', nik: '0000000000000000', role: 'admin', email: 'e2e-a-baru@example.test' } });
+        const prof = await denganOtp('PATCH', '/users/me', { token: tokA, body: { nama: 'Warga Uji A Baru', tempatLahir: 'Samarinda', tanggalLahir: '1990-05-14', jenisKelamin: 'Laki-laki', agama: 'Islam', pekerjaan: 'Wiraswasta', alamat: 'Jl. Uji 1', rt: '001', rw: '002', nik: '0000000000000000', role: 'admin', email: 'e2e-a-baru@example.test' } });
         check('Update profil: data diri berubah, NIK & peran TIDAK bisa diubah', prof.s === 200 && prof.j.user.nama === 'Warga Uji A Baru' && prof.j.user.nik === NIK.a && prof.j.user.role === 'citizen' && prof.j.user.tempatLahir === 'Samarinda');
         const { data: wA2 } = await sb.from('warga').select('tempat_lahir, tanggal_lahir, nik').eq('nik', NIK.a).single();
         check('Perubahan profil tersimpan di tabel warga; email di tabel akun', wA2.tempat_lahir === 'Samarinda' && wA2.tanggal_lahir === '1990-05-14' && (await sb.from('akun').select('email').eq('id', wA.akun_id).single()).data.email === 'e2e-a-baru@example.test');

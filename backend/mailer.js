@@ -83,4 +83,45 @@ function buildResetEmail({ nama, link, menit }) {
     return { subject, text, html };
 }
 
-module.exports = { sendMail, buildResetEmail, isConfigured, provider };
+// Email kode verifikasi (daftar / ganti email). Sengaja TANPA nama pengguna: alamat tujuan belum terbukti
+// miliknya, jadi isian bebas tidak boleh bisa dikirim ke email orang lain.
+const OTP_TEKS = {
+    daftar: {
+        subject: 'Kode verifikasi pendaftaran E-Surat Kecamatan Sanga-sanga',
+        ajakan: 'Masukkan kode berikut untuk menyelesaikan pendaftaran akun E-Surat:',
+        abaikan: 'Jika Anda tidak merasa mendaftar, abaikan email ini.'
+    },
+    'ganti-email': {
+        subject: 'Kode verifikasi email baru E-Surat Kecamatan Sanga-sanga',
+        ajakan: 'Masukkan kode berikut untuk memakai alamat ini sebagai email akun E-Surat Anda:',
+        abaikan: 'Jika Anda tidak merasa mengganti email, abaikan email ini.'
+    }
+};
+
+function buildOtpEmail({ kode, menit, tujuan = 'daftar' }) {
+    const { subject, ajakan, abaikan } = OTP_TEKS[tujuan];
+    const text = [
+        'Halo,',
+        '',
+        ajakan,
+        '',
+        `Kode verifikasi: ${kode}`,
+        '',
+        `Kode berlaku ${menit} menit dan hanya bisa dipakai sekali. Jangan berikan kode ini kepada siapa pun.`,
+        abaikan,
+        '',
+        'Kecamatan Sanga-sanga'
+    ].join('\n');
+    const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2937;line-height:1.55">
+  <h2 style="margin:0 0 12px;color:#15803d">Kode verifikasi</h2>
+  <p>${esc(ajakan)}</p>
+  <p style="margin:20px 0;font-size:32px;font-weight:bold;letter-spacing:8px">${esc(kode)}</p>
+  <p>Kode berlaku <strong>${esc(menit)} menit</strong> dan hanya bisa dipakai sekali. Jangan berikan kode ini kepada siapa pun.</p>
+  <p style="font-size:13px;color:#6b7280">${esc(abaikan)}</p>
+  <hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0">
+  <p style="font-size:12px;color:#9ca3af">Kecamatan Sanga-sanga, Kutai Kartanegara</p>
+</div>`;
+    return { subject, text, html };
+}
+
+module.exports = { sendMail, buildResetEmail, buildOtpEmail, isConfigured, provider };

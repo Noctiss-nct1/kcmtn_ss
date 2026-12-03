@@ -21,7 +21,7 @@ const FOTO = 'data:image/jpeg;base64,' + JPEG.toString('base64');
 test.before(async () => {
     proc = spawn(process.execPath, ['--require', path.join(ROOT, 'tests', 'helpers', 'fake-supabase.js'), path.join(ROOT, 'backend', 'server.js')], {
         cwd: ROOT,
-        env: { ...process.env, PORT: String(PORT), FAKE_DB_PORT: String(DBPORT), NODE_ENV: 'test', JWT_SECRET: 'a'.repeat(64), SUPABASE_URL: 'https://fake.supabase.co', SUPABASE_SECRET_KEY: 'fake-key', SESSION_CACHE_MS: '0', BREVO_API_KEY: '', RESEND_API_KEY: '', MAIL_FROM: '', PUBLIC_URL: '' },
+        env: { ...process.env, PORT: String(PORT), FAKE_DB_PORT: String(DBPORT), NODE_ENV: 'test', JWT_SECRET: 'a'.repeat(64), SUPABASE_URL: 'https://fake.supabase.co', SUPABASE_SECRET_KEY: 'fake-key', SESSION_CACHE_MS: '0', TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '', BREVO_API_KEY: '', RESEND_API_KEY: '', MAIL_FROM: '', PUBLIC_URL: '' },
         stdio: ['ignore', 'pipe', 'pipe']
     });
     proc.stdout.on('data', d => { out += d; });

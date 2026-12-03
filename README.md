@@ -12,6 +12,7 @@ cp .env.example .env        # lalu isi SUPABASE_URL, SUPABASE_SECRET_KEY, JWT_SE
 ```
 
 1. Di **Supabase Dashboard → SQL Editor**, tempel dan jalankan isi `database/schema.sql` (sekali, untuk setup awal).
+   Database yang sudah berisi data cukup menjalankan file baru di `database/migrations/`.
 2. Isi `SEED_ADMIN_NIP`, `SEED_ADMIN_NAMA`, `SEED_ADMIN_JABATAN`, `SEED_ADMIN_PASSWORD` di `.env`, lalu:
    `npm run seed` — mengisi katalog jenis surat dan membuat akun admin pertama.
 3. `npm start` — membangun `frontend/index.html` lalu menjalankan server.
@@ -19,11 +20,26 @@ cp .env.example .env        # lalu isi SUPABASE_URL, SUPABASE_SECRET_KEY, JWT_SE
 
 Saat produksi, isi juga `NODE_ENV=production`, `PUBLIC_URL` (alamat resmi situs, dipakai pada QR di surat), dan `JWT_SECRET` yang kuat.
 
+## Kode OTP email
+
+Email bersifat opsional. Bila diisi saat daftar, akun baru dibuat setelah pendaftar memasukkan kode 6 digit yang dikirim ke email itu.
+Mengganti email di Pengaturan juga baru tersimpan setelah kode yang dikirim ke alamat baru dimasukkan
+(berlaku 10 menit, 5 kali coba, maksimal 5 kode per email per jam). Perlu `database/migrations/005-otp-email.sql`
+dan penyedia email (lihat `.env.example`). Tanpa penyedia, kode hanya dicetak di konsol server saat pengembangan,
+dan di produksi pendaftaran dengan email serta ganti email ditolak.
+
+## Captcha (Cloudflare Turnstile)
+
+Isi `TURNSTILE_SITE_KEY` dan `TURNSTILE_SECRET_KEY` untuk mengaktifkan captcha pada pendaftaran (termasuk kirim ulang kode),
+lupa password, dan login setelah beberapa kali gagal (3 kali per identitas atau 5 kali per IP dalam 15 menit).
+Buat widget di dashboard Cloudflare dan daftarkan domain situs; domain tidak perlu dipindah ke Cloudflare.
+Bila kosong, captcha tidak aktif.
+
 ## Deploy ke Vercel
 
 Pengaturan sudah ada di `vercel.json` (pintu masuk `api/index.js`). Impor repo di Vercel, lalu isi Environment Variables:
 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `JWT_SECRET`, `NODE_ENV=production`, `TRUST_PROXY=1`, `PUBLIC_URL`,
-`CRON_SECRET`, dan `NODEJS_HELPERS=0` (agar unggah berkas mentah diterima Express). Untuk email tambahkan variabel di `.env.example`.
+`CRON_SECRET`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, dan `NODEJS_HELPERS=0` (agar unggah berkas mentah diterima Express). Untuk email tambahkan variabel di `.env.example`.
 
 Perbedaan dengan server biasa: pembersihan berkas yatim berjalan sekali sehari (Vercel Cron), dan pembatas percobaan
 (rate limit) dihitung per instance sehingga tidak seketat di satu server.
@@ -45,6 +61,7 @@ Perbedaan dengan server biasa: pembersihan berkas yatim berjalan sekali sehari (
 .env, .env.example, package.json     konfigurasi (di root)
 backend/
   server.js                          Express: API, autentikasi, upload, penyajian frontend
+  otp.js, mailer.js, captcha.js      kode OTP email, pengiriman email, captcha
   scripts/seed.js                    isi katalog + admin pertama
   scripts/cleanup-uploads.js         pembersih berkas yatim (juga dipanggil server tiap 6 jam)
 database/

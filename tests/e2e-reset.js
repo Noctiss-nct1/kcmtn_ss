@@ -1,7 +1,7 @@
 /**
  * UJI END-TO-END reset password + pencabutan sesi pada database ASLI (menulis lalu membersihkan dirinya sendiri).
  *
- * Syarat: database/schema.sql + migrasi 001 & 002 sudah dijalankan. Jalankan:  npm run test:e2e-reset
+ * Syarat: database/schema.sql + migrasi 001, 002 & 005 sudah dijalankan. Jalankan:  npm run test:e2e-reset
  * - Data uji: NIK berawalan 99990000 dan email @example.test (bukan data nyata), SELALU dihapus di akhir.
  * - Server uji dijalankan sendiri dengan penyedia email DIKOSONGKAN: tidak ada email sungguhan yang terkirim
  *   (isi email dicetak ke keluaran server, dari situ tautan reset diambil).
@@ -31,18 +31,28 @@ async function api(method, p, { token, body } = {}) {
 }
 const links = () => [...out.matchAll(/#reset-password\?token=([A-Za-z0-9_-]{43})/g)].map(m => m[1]);
 const sha = t => crypto.createHash('sha256').update(t).digest('hex');
+// daftar dengan email: minta kode, ambil dari keluaran server (mode dev tidak mengirim email), lalu daftar
+async function daftarEmail(body) {
+    const sebelum = out.length;
+    const minta = await api('POST', '/auth/register', { body });
+    if (minta.s !== 202) return minta;
+    await sleep(300);
+    const kode = (/Kode verifikasi: (\d{6})/.exec(out.slice(sebelum)) || [])[1];
+    return api('POST', '/auth/register', { body: { ...body, otp: kode } });
+}
 const login = (nik, pass) => api('POST', '/auth/login', { body: { identifier: nik, password: pass, role: 'citizen' } });
 
 async function preflight() {
-    for (const [t, c] of [['reset_password', 'token_hash'], ['akun', 'sesi_sah_sejak']]) {
+    for (const [t, c] of [['reset_password', 'token_hash'], ['akun', 'sesi_sah_sejak'], ['otp_email', 'kode_hash']]) {
         const { error } = await sb.from(t).select(c).limit(1);
-        if (error) { console.log(`\nDATABASE BELUM SIAP: ${t}.${c} tidak ada (${error.message}).\nJalankan database/migrations/001 dan 002 di Supabase SQL Editor, lalu ulangi.`); return false; }
+        if (error) { console.log(`\nDATABASE BELUM SIAP: ${t}.${c} tidak ada (${error.message}).\nJalankan database/migrations/001, 002, dan 005 di Supabase SQL Editor, lalu ulangi.`); return false; }
     }
     return true;
 }
 
 async function cleanup() {
     console.log('\n-- membersihkan data uji --');
+    await sb.from('otp_email').delete().eq('email', MAIL_A);
     const { data: wr } = await sb.from('warga').select('akun_id').in('nik', Object.values(NIK));
     const ids = (wr || []).map(w => w.akun_id);
     if (ids.length) await sb.from('akun').delete().in('id', ids); // warga & reset_password ikut terhapus (CASCADE)
@@ -59,13 +69,13 @@ async function cleanup() {
     await cleanup(); // sisa dari proses yang pernah terhenti
     server = spawn(process.execPath, ['backend/server.js'], {
         cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, PORT: String(PORT), JWT_SECRET: crypto.randomBytes(32).toString('hex'), NODE_ENV: 'development', SESSION_CACHE_MS: '0', BREVO_API_KEY: '', RESEND_API_KEY: '', MAIL_FROM: '' }
+        env: { ...process.env, PORT: String(PORT), JWT_SECRET: crypto.randomBytes(32).toString('hex'), NODE_ENV: 'development', SESSION_CACHE_MS: '0', TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '', BREVO_API_KEY: '', RESEND_API_KEY: '', MAIL_FROM: '' }
     });
     server.stdout.on('data', d => { out += d; }); server.stderr.on('data', d => { out += d; });
     for (let i = 0; i < 40; i++) { await sleep(400); try { if ((await fetch(B + '/health')).ok) break; } catch (_) { } }
 
     try {
-        const regA = await api('POST', '/auth/register', { body: { nik: NIK.a, nama: 'Warga Uji Reset A', email: MAIL_A, noHp: '081200000011', password: PASS0 } });
+        const regA = await daftarEmail({ nik: NIK.a, nama: 'Warga Uji Reset A', email: MAIL_A, noHp: '081200000011', password: PASS0 });
         const regB = await api('POST', '/auth/register', { body: { nik: NIK.b, nama: 'Warga Uji Reset B', noHp: '081200000012', password: PASS0 } });
         check('daftar 2 akun uji (A ber-email, B tanpa email)', regA.s === 201 && regB.s === 201, JSON.stringify([regA.j, regB.j]));
         const akunA = regA.j.user.id;
