@@ -301,7 +301,7 @@ class AppStore {
     }
 
     // ---- TOKEN (JWT) ----
-    // Token "ingat saya" disimpan di localStorage (bertahan sampai kedaluwarsa, 8 jam);
+    // Token "ingat saya" disimpan di localStorage (diperpanjang tiap web dibuka; lihat api.refreshSession);
     // tanpa "ingat saya" disimpan di sessionStorage (hilang saat tab/browser ditutup).
     // (tiap penyimpanan dicoba terpisah: salah satunya bisa saja diblokir browser)
     getToken() {

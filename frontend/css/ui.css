@@ -824,3 +824,74 @@
     .ah-row { align-items: flex-start; flex-direction: column; }
     .ah-row .btn { width: 100%; justify-content: center; }
 }
+
+/* ------------------------------------------------------------------ LOGIN DI HP ---- */
+/* Halaman penuh, latar polos, tanpa kartu & tanpa Beranda buram di belakangnya. Laptop tidak berubah. */
+@media (max-width: 768px) {
+    html.tamu-awal .main-wrapper,
+    html.tamu-awal .sidebar,
+    html.tamu-awal .mobile-bottom-nav { visibility: hidden; }
+
+    html.tamu-awal #loginModal.modal-backdrop,
+    #loginModal.modal-backdrop.active { display: block; animation: none; }
+    html.tamu-awal #loginModal.modal-backdrop { z-index: 10050; }
+    #loginModal.modal-backdrop {
+        background: var(--white) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        padding: 0;
+    }
+    #loginModal.modal-backdrop::before { display: none; }
+
+    #loginModal .auth-container-card {
+        display: flex;
+        flex-direction: column;
+        max-width: none;
+        min-height: 100%;
+        margin: 0;
+        border-radius: 0;
+        box-shadow: none;
+        background: transparent;
+        overflow: visible;
+        animation: none;
+    }
+
+    /* identitas: logo & nama di tengah */
+    #loginModal .auth-brand-panel {
+        background: transparent;
+        color: var(--gray-900);
+        padding: calc(3.5rem + env(safe-area-inset-top, 0px)) 1.5rem 0;
+        overflow: visible;
+    }
+    #loginModal .auth-brand-panel::before { display: none; }
+    #loginModal .auth-brand-header { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.7rem; }
+    #loginModal .auth-logo-badge { width: 68px; height: 68px; padding: 0; background: transparent; }
+    #loginModal .auth-brand-title { font-size: 1.15rem; color: var(--gray-900); }
+    #loginModal .auth-brand-sub { font-size: 0.8rem; font-weight: 500; color: var(--gray-500); opacity: 1; }
+
+    /* formulir */
+    #loginModal .auth-form-panel {
+        justify-content: flex-start;
+        width: 100%;
+        max-width: 440px;
+        margin: 0 auto;
+        padding: 1.75rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    #loginModal .auth-form-header { margin: 0; }
+    /* judul sapaan disembunyikan dari tampilan, tetap dibaca pembaca layar */
+    #loginModal .auth-form-header > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #loginModal .auth-lang { position: absolute; top: calc(0.9rem + env(safe-area-inset-top, 0px)); right: 1rem; z-index: 3; }
+    #loginModal .auth-role-btn > i { display: none; }
+    [data-theme="dark"] #loginModal .auth-role-btn.active,
+    [data-theme="dark"] #loginModal .auth-lang-btn.active { color: #4ade80; }
+
+    #loginModal .auth-register { border-top: 0; padding-top: 0; }
+
+    /* cek keaslian: cukup satu tautan teks */
+    #loginModal .auth-public { margin-top: 1.5rem; text-align: center; }
+    #loginModal .auth-public-link { display: inline-flex; gap: 0.5rem; min-height: 44px; padding: 0.4rem 0.75rem; background: transparent; border: 0; }
+    #loginModal .auth-public-link > i:first-child,
+    #loginModal .auth-public-link small { display: none; }
+    #loginModal .auth-public-link strong { font-size: 0.85rem; font-weight: 600; color: var(--gray-500); }
+    #loginModal .auth-public-arrow { margin-left: 0; }
+}

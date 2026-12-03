@@ -70,6 +70,8 @@ class App {
             this.refreshProfileFromServer();
         }
 
+        document.documentElement.classList.remove('tamu-awal'); // sejak titik ini layar login diatur app (lihat awal.js)
+
         // Tautan reset password dari email: tampilkan form password baru (di atas layar login)
         this.openResetFromHash();
 
@@ -216,6 +218,7 @@ class App {
         this.triggerRealtimeSync = async () => {
             try {
                 if (!store.isLoggedIn || document.hidden) return;
+                this.perpanjangSesi();
                 if (this.currentRole === 'admin') {
                     if (window.adminComponent) {
                         await window.adminComponent.loadAndRender();
@@ -237,6 +240,15 @@ class App {
         // Jalankan sekali di awal, lalu tiap 10 detik
         setTimeout(() => this.triggerRealtimeSync(), 500);
         this._globalRealtimeInterval = setInterval(() => this.triggerRealtimeSync(), 10000);
+    }
+
+    // Dipanggil saat web dibuka, lalu paling sering tiap 6 jam selama tetap terbuka
+    perpanjangSesi() {
+        const kunci = (store.tokenPayload() || {}).sub;
+        if (this._sesiKunci === kunci && Date.now() - this._sesiTerakhir < 6 * 60 * 60 * 1000) return;
+        this._sesiKunci = kunci;
+        this._sesiTerakhir = Date.now();
+        window.api.refreshSession().catch(() => { this._sesiTerakhir = 0; }); // gagal (mis. offline): coba lagi nanti
     }
 
     // Avatar berisi inisial nama (SVG data-URI) — menggantikan foto stok yang sama untuk semua pengguna.

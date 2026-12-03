@@ -80,6 +80,7 @@ Jangan mengedit `frontend/index.html` langsung — akan tertimpa saat build beri
 ## Keamanan singkat
 
 - Database hanya diakses server dengan `SUPABASE_SECRET_KEY`; kunci itu tidak pernah dikirim ke browser.
-- Password disimpan sebagai hash bcrypt; sesi memakai token bertanda tangan (8 jam).
+- Password disimpan sebagai hash bcrypt; sesi memakai token bertanda tangan: 8 jam tanpa "Ingat saya";
+  dengan "Ingat saya" diperpanjang tiap web dibuka dan habis bila tidak dibuka 30 hari (warga) / 7 hari (admin).
 - Berkas persyaratan di bucket privat `dokumen`, diakses lewat tautan sementara (2 menit).
 - Hanya `frontend/` yang dapat diunduh dari server; `.env`, `backend/`, `database/`, `tests/` tidak tersaji.

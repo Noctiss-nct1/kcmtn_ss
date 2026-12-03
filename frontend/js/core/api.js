@@ -84,7 +84,7 @@ class ESuratAPI {
 
     // ---------- AUTH ----------
     async login(identifier, password, role, remember = true) {
-        const data = await this.request('/auth/login', { method: 'POST', body: { identifier, password, role } });
+        const data = await this.request('/auth/login', { method: 'POST', body: { identifier, password, role, remember } });
         store.setToken(data.token, remember);
         return data.user;
     }
@@ -93,6 +93,16 @@ class ESuratAPI {
         const data = await this.request('/auth/register', { method: 'POST', body: payload });
         store.setToken(data.token);
         return data.user;
+    }
+
+    // Perpanjang sesi "Ingat saya" agar pengguna tidak diminta login lagi selama web masih dibuka berkala
+    async refreshSession() {
+        const payload = store.tokenPayload();
+        if (!payload || !payload.ing) return;
+        const lama = store.getToken();
+        const data = await this.request('/auth/refresh', { method: 'POST' });
+        // jangan menghidupkan lagi sesi bila pengguna sudah logout / ganti akun selagi menunggu
+        if (data && data.token && store.getToken() === lama) store.setToken(data.token, store.keepsSession());
     }
 
     async me() {

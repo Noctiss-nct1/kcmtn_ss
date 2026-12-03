@@ -1,12 +1,14 @@
 /**
  * E-SURAT KECAMATAN - MENU PILIHAN (DROPDOWN) BUATAN SENDIRI
  *
- * Semua <select> di halaman otomatis diganti tampilannya (termasuk yang dibuat belakangan lewat innerHTML).
+ * Di laptop/PC, semua <select> otomatis diganti tampilannya (termasuk yang dibuat belakangan lewat innerHTML).
+ * Di HP/layar sentuh dipakai pilihan BAWAAN perangkat: paling andal untuk sentuhan (menu buatan sendiri
+ * ikut tertutup saat bilah alamat atau keyboard HP mengubah tinggi layar).
  * <select> asli tetap ada di DOM (tersembunyi) sehingga `.value`, `required`, `name`, event `change`,
  * dan kode lain yang membacanya TIDAK perlu diubah.
  *
  *  - Desktop : panel turun di bawah kolom (naik ke atas bila ruang bawah kurang).
- *  - HP (<=768px): panel berupa lembar dari bawah layar, mudah disentuh.
+ *  - Jendela laptop yang disempitkan (<=768px) setelah halaman dimuat: panel berupa lembar dari bawah.
  *  - Keyboard: panah atas/bawah, Home/End, Enter/Spasi, Esc, ketik huruf untuk melompat.
  *  - Warna titik per opsi: tambahkan data-color="green|blue|amber|red|gray" pada <option>.
  *  - Ingin tetap bawaan browser? Tambahkan atribut data-native pada <select>.
@@ -17,6 +19,7 @@
     const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
     const DOT = { green: '#16a34a', blue: '#2563eb', amber: '#d97706', red: '#e11d48', gray: '#94a3b8' };
     const isMobile = () => window.matchMedia('(max-width: 768px)').matches;
+    const pakaiBawaan = () => window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches;
     let uid = 0;
     let current = null; // menu yang sedang terbuka (hanya satu)
 
@@ -272,7 +275,7 @@
 
     function enhance(select) {
         if (!(select instanceof HTMLSelectElement)) return;
-        if (select._cselect || select.multiple || select.size > 1 || select.hasAttribute('data-native')) return;
+        if (pakaiBawaan() || select._cselect || select.multiple || select.size > 1 || select.hasAttribute('data-native')) return;
         select._cselect = new CSelect(select);
     }
 

@@ -111,12 +111,15 @@ app.get('/', (req, res) => res.sendFile(path.join(FRONTEND_DIR, 'index.html')));
 // ============================================================
 // Helper: JWT HS256, rate limit, validasi, error
 // ============================================================
-const TOKEN_TTL_SEC = 8 * 60 * 60; // 8 jam
+const TOKEN_TTL_SEC = 8 * 60 * 60; // tanpa "Ingat saya": 8 jam
+// Dengan "Ingat saya" (claim ing): diperpanjang setiap web dibuka (/api/auth/refresh), jadi baru habis
+// bila web tidak dibuka selama masa ini. Admin lebih pendek karena bisa melihat data semua warga.
+const INGAT_TTL_SEC = { citizen: 30 * 24 * 60 * 60, admin: 7 * 24 * 60 * 60 };
 
-function signToken(payload) {
-    const now = Math.floor(Date.now() / 1000);
+function signToken(payload, now = Math.floor(Date.now() / 1000)) {
+    const ttl = payload.ing ? INGAT_TTL_SEC[payload.role] : TOKEN_TTL_SEC;
     const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-    const body = Buffer.from(JSON.stringify({ ...payload, iat: now, exp: now + TOKEN_TTL_SEC })).toString('base64url');
+    const body = Buffer.from(JSON.stringify({ ...payload, iat: now, exp: now + ttl })).toString('base64url');
     const sig = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url');
     return `${header}.${body}.${sig}`;
 }
@@ -290,9 +293,9 @@ async function findAkunForLogin(isPetugas, identifier) {
     return akun && akun.peran === peran && akun.aktif ? akun : null;
 }
 
-function tokenFor(akun) {
+function tokenFor(akun, ingat = false, iat) {
     const w = one(akun.warga), p = one(akun.petugas);
-    return signToken({ sub: akun.id, role: akun.peran === 'petugas' ? 'admin' : 'citizen', wid: w ? w.id : undefined, pid: p ? p.id : undefined });
+    return signToken({ sub: akun.id, role: akun.peran === 'petugas' ? 'admin' : 'citizen', wid: w ? w.id : undefined, pid: p ? p.id : undefined, ing: ingat ? true : undefined }, iat);
 }
 
 // ============================================================
@@ -353,7 +356,7 @@ app.post('/api/auth/register', rateLimit('register', 10, 60 * 60 * 1000), async 
         }
 
         const akun = await loadAkun(ids.akun_id);
-        res.status(201).json({ message: 'Pendaftaran berhasil', token: tokenFor(akun), user: mapUserOut(akun) });
+        res.status(201).json({ message: 'Pendaftaran berhasil', token: tokenFor(akun, true), user: mapUserOut(akun) });
     } catch (err) {
         fail(res, err, 'register');
     }
@@ -375,7 +378,7 @@ app.post('/api/auth/login',
             if (!akun || !ok) return res.status(401).json({ error: GENERIC });
 
             await supabase.from('akun').update({ terakhir_login: new Date().toISOString() }).eq('id', akun.id);
-            res.json({ message: 'Login berhasil', token: tokenFor(akun), user: mapUserOut(akun) });
+            res.json({ message: 'Login berhasil', token: tokenFor(akun, req.body.remember === true), user: mapUserOut(akun) });
         } catch (err) {
             fail(res, err, 'login');
         }
@@ -389,6 +392,25 @@ app.get('/api/auth/me', requireAuth, async (req, res) => {
         res.json({ user: mapUserOut(akun) });
     } catch (err) {
         fail(res, err, 'me');
+    }
+});
+
+// 3b1. Perpanjang sesi "Ingat saya"
+app.post('/api/auth/refresh', requireAuth, async (req, res) => {
+    try {
+        if (!req.user.ing) return res.json({}); // sesi biasa tidak diperpanjang
+        // Status akun dibaca LANGSUNG (bukan dari cache) dan gagal baca = tidak diperpanjang,
+        // supaya sesi yang sudah dicabut tidak pernah mendapat token baru.
+        const mulai = Math.floor(Date.now() / 1000);
+        const { data, error } = await supabase.from('akun').select('aktif, sesi_sah_sejak').eq('id', req.user.sub).maybeSingle();
+        if (error) throw error;
+        const sejak = data && data.sesi_sah_sejak ? Math.floor(new Date(data.sesi_sah_sejak).getTime() / 1000) : 0;
+        if (!data || data.aktif === false || (sejak && (req.user.iat || 0) < sejak)) return res.status(401).json({ error: 'Sesi tidak valid.' });
+        const akun = await loadAkun(req.user.sub);
+        if (!akun || !akun.aktif) return res.status(401).json({ error: 'Sesi tidak valid.' });
+        res.json({ token: tokenFor(akun, true, mulai) });
+    } catch (err) {
+        fail(res, err, 'refresh');
     }
 });
 
@@ -510,7 +532,7 @@ app.patch('/api/auth/password', requireAuth, rateLimit('chgpass', 10, 15 * 60 * 
         if (error) throw error;
         // sesi di perangkat lain ikut diakhiri; perangkat ini mendapat token baru agar tetap masuk
         const revoked = await revokeSessions(akun.id, nowIso);
-        res.json({ message: 'Password berhasil diperbarui', token: revoked ? tokenFor(akun) : undefined });
+        res.json({ message: 'Password berhasil diperbarui', token: revoked ? tokenFor(akun, req.user.ing === true) : undefined });
     } catch (err) {
         fail(res, err, 'change-password');
     }
