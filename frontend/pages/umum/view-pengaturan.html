@@ -49,7 +49,7 @@
 
                             <!-- Logout Button -->
                             <div style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--gray-100);">
-                                <button class="sidebar-footer-btn btn-logout w-full" style="border-radius:var(--radius-md); justify-content:flex-start;" data-onclick="app.handleLogout()">
+                                <button class="sidebar-footer-btn btn-logout w-full" style="border-radius:var(--radius-md); justify-content:flex-start;" data-onclick="app.mintaLogout()">
                                     <i class="fa-solid fa-right-from-bracket"></i>
                                     <span data-i18n="btn.keluarAkun">Keluar dari Akun</span>
                                 </button>
@@ -106,7 +106,7 @@
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label">Tanggal Lahir</label>
-                                        <input type="date" class="form-input" id="settingsTanggalLahir">
+                                        <input type="date" class="form-input" id="settingsTanggalLahir" data-mulai="tahun">
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label">Jenis Kelamin</label>
@@ -192,7 +192,7 @@
                                 <div>
                                     <h3 style="font-size:0.9rem; font-weight:700; color:var(--gray-800); margin-bottom:0.5rem;">Keluar dari Semua Perangkat</h3>
                                     <p style="font-size:0.8rem; color:var(--gray-500); margin-bottom:0.85rem;">Sesi login Anda di semua perangkat akan dihapus. Anda perlu login kembali.</p>
-                                    <button class="btn btn-sm" style="background:var(--rose-50, #fff1f2); color:var(--rose-600, #e11d48); border:1px solid var(--rose-200, #fecdd3);" data-onclick="app.handleLogout()">
+                                    <button class="btn btn-sm" style="background:var(--rose-50, #fff1f2); color:var(--rose-600, #e11d48); border:1px solid var(--rose-200, #fecdd3);" data-onclick="app.mintaLogout()">
                                         <i class="fa-solid fa-right-from-bracket"></i> Keluar dari Semua Perangkat
                                     </button>
                                 </div>

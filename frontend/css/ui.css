@@ -78,47 +78,50 @@
 .cselect-option.is-selected .cselect-check { visibility: visible; }
 .cselect-sheet-title { display: none; }
 
-@media (max-width: 768px) {
-    .cselect-backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, 0.5);
-        z-index: 24999;
-        animation: cselect-fade 0.18s ease-out;
-    }
-    /* di HP: lembar dari bawah layar */
-    .cselect-panel {
-        left: 0;
-        right: 0;
-        top: auto;
-        bottom: 0;
-        width: 100%;
-        max-height: 72vh;
-        border: 0;
-        border-radius: 20px 20px 0 0;
-        padding: 6px 10px calc(14px + env(safe-area-inset-bottom, 0px));
-        animation: cselect-sheet 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    .cselect-sheet-title {
-        display: block;
-        text-align: center;
-        font-weight: 700;
-        font-size: 0.95rem;
-        color: var(--gray-900);
-        padding: 0.9rem 0.5rem 0.6rem;
-        position: relative;
-    }
-    .cselect-sheet-title::before {
-        content: '';
-        display: block;
-        width: 38px;
-        height: 4px;
-        border-radius: 4px;
-        background: var(--gray-300);
-        margin: -0.35rem auto 0.7rem;
-    }
-    .cselect-option { padding: 0.9rem 0.9rem; font-size: 1rem; min-height: 48px; }
+/* HP / layar sentuh: lembar dari bawah layar (kelas dipasang lapisan.js) */
+.cselect-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    z-index: 24999;
+    touch-action: none;
+    cursor: pointer; /* iOS hanya mengirim "click" pada elemen yang dianggap bisa diklik */
+    animation: cselect-fade 0.18s ease-out;
 }
+.cselect-panel.is-sheet {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    max-height: 72vh;
+    max-height: 72dvh;
+    border: 0;
+    border-radius: 20px 20px 0 0;
+    padding: 6px 10px calc(14px + env(safe-area-inset-bottom, 0px));
+    animation: cselect-sheet 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.is-sheet .cselect-sheet-title {
+    display: block;
+    text-align: center;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--gray-900);
+    padding: 0.9rem 0.5rem 0.6rem;
+    position: relative;
+}
+.is-sheet .cselect-sheet-title::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--gray-300);
+    margin: -0.35rem auto 0.7rem;
+}
+.is-sheet .cselect-option { padding: 0.9rem 0.9rem; font-size: 1rem; min-height: 48px; }
 @keyframes cselect-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cselect-sheet { from { transform: translateY(100%); } to { transform: none; } }
 
@@ -895,3 +898,50 @@
     #loginModal .auth-public-link strong { font-size: 0.85rem; font-weight: 600; color: var(--gray-500); }
     #loginModal .auth-public-arrow { margin-left: 0; }
 }
+
+/* ------------------------------------------------------------------ KALENDER ------- */
+.cdate-ikon { color: var(--gray-400); flex: none; }
+.cdate-panel { width: 320px; max-height: 440px; padding: 10px; }
+.cdate-panel.is-sheet { width: 100%; max-height: 85vh; max-height: 85dvh; }
+.cdate-panel:not(.is-sheet) .cdate-badan { min-height: 244px; }
+.cdate-panel:not(.is-sheet) .cdate-tgl { height: 35px; }
+.cdate-panel:not(.is-sheet) .cdate-kotak-tahun { max-height: 244px; }
+.cdate-kepala { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem; }
+.cdate-panel button { font: inherit; cursor: pointer; border: 0; background: transparent; color: var(--gray-800); border-radius: 8px; }
+.cdate-panel .cdate-geser { width: 40px; height: 40px; flex: none; }
+.cdate-panel .cdate-pilih { flex: 1; min-height: 40px; font-weight: 700; font-size: 0.9rem; background: var(--gray-100); }
+.cdate-panel .cdate-pilih.is-active { background: var(--cyan-600); color: #fff; }
+.cdate-badan { min-height: 270px; }
+.cdate-hari { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cdate-nama { text-align: center; font-size: 0.72rem; font-weight: 700; color: var(--gray-500); padding: 0.35rem 0; }
+.cdate-panel .cdate-tgl { height: 40px; font-size: 0.9rem; }
+.cdate-kotak { display: grid; gap: 6px; }
+.cdate-kotak-bulan { grid-template-columns: repeat(3, 1fr); }
+.cdate-kotak-tahun { grid-template-columns: repeat(4, 1fr); max-height: 270px; overflow-y: auto; overscroll-behavior: contain; }
+.cdate-panel .cdate-item { min-height: 48px; font-size: 0.92rem; }
+.cdate-panel .cdate-tgl:hover, .cdate-panel .cdate-item:hover, .cdate-panel .cdate-geser:hover { background: var(--gray-100); }
+.cdate-panel .cdate-tgl.is-today { box-shadow: inset 0 0 0 1.5px var(--cyan-600); }
+.cdate-panel .cdate-tgl.is-selected, .cdate-panel .cdate-item.is-selected { background: var(--cyan-600); color: #fff; font-weight: 700; }
+.cdate-kaki { display: flex; justify-content: space-between; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--gray-200); }
+.cdate-panel .cdate-aksi { min-height: 40px; padding: 0 0.9rem; font-weight: 700; color: var(--cyan-700); }
+.cdate-panel .cdate-hapus { color: var(--gray-500); }
+
+/* ------------------------------------------------------------------ KONFIRMASI ----- */
+#logoutModal.modal-backdrop { align-items: center; justify-content: center; padding: 1.5rem; }
+.konfirm-card {
+    margin: auto;
+    width: 100%;
+    max-width: 340px;
+    background: var(--white);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+    padding: 1.5rem 1.25rem 1.25rem;
+    text-align: center;
+}
+.konfirm-ico { width: 52px; height: 52px; margin: 0 auto 0.85rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; background: #fff1f2; color: #e11d48; }
+.konfirm-card h3 { font-size: 1.1rem; font-weight: 800; color: var(--gray-900); margin: 0 0 0.35rem; }
+.konfirm-card p { font-size: 0.86rem; color: var(--gray-500); line-height: 1.5; margin: 0 0 1.15rem; }
+.konfirm-aksi { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
+.konfirm-btn { min-height: 46px; font: inherit; font-weight: 700; cursor: pointer; border-radius: var(--radius-md); border: 1.5px solid var(--gray-200); background: transparent; color: var(--gray-700); }
+.konfirm-btn.konfirm-bahaya { background: #e11d48; border-color: #e11d48; color: #fff; }
+[data-theme="dark"] .konfirm-ico { background: rgba(225, 29, 72, 0.18); color: #fb7185; }

@@ -1,14 +1,12 @@
 /**
  * E-SURAT KECAMATAN - MENU PILIHAN (DROPDOWN) BUATAN SENDIRI
  *
- * Di laptop/PC, semua <select> otomatis diganti tampilannya (termasuk yang dibuat belakangan lewat innerHTML).
- * Di HP/layar sentuh dipakai pilihan BAWAAN perangkat: paling andal untuk sentuhan (menu buatan sendiri
- * ikut tertutup saat bilah alamat atau keyboard HP mengubah tinggi layar).
+ * Semua <select> di halaman otomatis diganti tampilannya (termasuk yang dibuat belakangan lewat innerHTML).
  * <select> asli tetap ada di DOM (tersembunyi) sehingga `.value`, `required`, `name`, event `change`,
  * dan kode lain yang membacanya TIDAK perlu diubah.
  *
  *  - Desktop : panel turun di bawah kolom (naik ke atas bila ruang bawah kurang).
- *  - Jendela laptop yang disempitkan (<=768px) setelah halaman dimuat: panel berupa lembar dari bawah.
+ *  - HP / layar sentuh: panel berupa lembar dari bawah layar (lihat lapisan.js).
  *  - Keyboard: panah atas/bawah, Home/End, Enter/Spasi, Esc, ketik huruf untuk melompat.
  *  - Warna titik per opsi: tambahkan data-color="green|blue|amber|red|gray" pada <option>.
  *  - Ingin tetap bawaan browser? Tambahkan atribut data-native pada <select>.
@@ -18,8 +16,6 @@
 
     const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
     const DOT = { green: '#16a34a', blue: '#2563eb', amber: '#d97706', red: '#e11d48', gray: '#94a3b8' };
-    const isMobile = () => window.matchMedia('(max-width: 768px)').matches;
-    const pakaiBawaan = () => window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches;
     let uid = 0;
     let current = null; // menu yang sedang terbuka (hanya satu)
 
@@ -104,14 +100,14 @@
             if (s.disabled) return;
             if (current) current.inst.close();
 
-            const mobile = isMobile();
+            const lembar = window.Lapisan.pakaiLembar();
             const panel = document.createElement('div');
             panel.className = 'cselect-panel';
             panel.id = 'cselect-panel-' + this.uid;
             panel.setAttribute('role', 'listbox');
             if (this.title) panel.setAttribute('aria-label', this.title);
 
-            if (mobile && this.title) {
+            if (lembar && this.title) {
                 const h = document.createElement('div');
                 h.className = 'cselect-sheet-title';
                 h.textContent = this.title;
@@ -145,29 +141,14 @@
                 items.push(it);
             });
 
-            let backdrop = null;
-            if (mobile) {
-                backdrop = document.createElement('div');
-                backdrop.className = 'cselect-backdrop';
-                document.body.appendChild(backdrop);
-            }
-            document.body.appendChild(panel);
-
-            const state = { inst: this, panel, backdrop, items, active: Math.max(0, s.selectedIndex) };
+            const state = { inst: this, panel, items, active: Math.max(0, s.selectedIndex) };
             current = state;
             this.btn.setAttribute('aria-expanded', 'true');
             this.btn.setAttribute('aria-controls', panel.id);
-            this.position();
+            state.lapisan = window.Lapisan.pasang(this.btn, panel, () => this.close());
+            state.lapisan.posisi();
             this.setActive(state.active, true);
-
-            state.onDown = (e) => { if (!panel.contains(e.target) && !this.btn.contains(e.target)) this.close(); };
-            state.onScroll = (e) => { if (!panel.contains(e.target)) this.close(); };
-            state.onResize = () => this.close();
             state.onKey = (e) => this.onKey(e);
-            document.addEventListener('mousedown', state.onDown, true);
-            document.addEventListener('touchstart', state.onDown, true);
-            window.addEventListener('scroll', state.onScroll, true);
-            window.addEventListener('resize', state.onResize);
             document.addEventListener('keydown', state.onKey, true);
 
             panel.addEventListener('click', (e) => {
@@ -180,25 +161,6 @@
             });
         }
 
-        position() {
-            if (!current || isMobile()) return;
-            const r = this.btn.getBoundingClientRect();
-            const p = current.panel;
-            p.style.minWidth = r.width + 'px';
-            p.style.maxWidth = Math.max(r.width, 360) + 'px';
-            p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - r.width - 8)) + 'px';
-            const below = window.innerHeight - r.bottom - 12;
-            const above = r.top - 12;
-            const h = Math.min(p.scrollHeight, 320);
-            if (below >= h || below >= above) {
-                p.style.top = (r.bottom + 6) + 'px';
-                p.style.maxHeight = Math.min(320, below) + 'px';
-            } else {
-                p.style.maxHeight = Math.min(320, above) + 'px';
-                p.style.top = (r.top - 6 - Math.min(h, above)) + 'px';
-            }
-        }
-
         setActive(i, scroll) {
             if (!current) return;
             const { items, panel } = current;
@@ -206,7 +168,12 @@
             items.forEach((it, k) => it.classList.toggle('is-active', k === i));
             if (items[i]) {
                 this.btn.setAttribute('aria-activedescendant', items[i].id);
-                if (scroll) items[i].scrollIntoView({ block: 'nearest' });
+                // hanya panel yang digulir; scrollIntoView bisa ikut menggeser halaman di HP
+                if (scroll) {
+                    const atas = items[i].offsetTop, bawah = atas + items[i].offsetHeight;
+                    if (atas < panel.scrollTop) panel.scrollTop = atas;
+                    else if (bawah > panel.scrollTop + panel.clientHeight) panel.scrollTop = bawah - panel.clientHeight;
+                }
             }
             return panel;
         }
@@ -250,7 +217,7 @@
             s.selectedIndex = i;
             this.refresh();
             this.close();
-            this.btn.focus();
+            this.btn.focus({ preventScroll: true });
             if (changed) {
                 s.dispatchEvent(new Event('input', { bubbles: true }));
                 s.dispatchEvent(new Event('change', { bubbles: true }));
@@ -261,13 +228,8 @@
             if (!current || current.inst !== this) return;
             const st = current;
             current = null;
-            document.removeEventListener('mousedown', st.onDown, true);
-            document.removeEventListener('touchstart', st.onDown, true);
-            window.removeEventListener('scroll', st.onScroll, true);
-            window.removeEventListener('resize', st.onResize);
             document.removeEventListener('keydown', st.onKey, true);
-            st.panel.remove();
-            if (st.backdrop) st.backdrop.remove();
+            st.lapisan.lepas();
             this.btn.setAttribute('aria-expanded', 'false');
             this.btn.removeAttribute('aria-activedescendant');
         }
@@ -275,7 +237,7 @@
 
     function enhance(select) {
         if (!(select instanceof HTMLSelectElement)) return;
-        if (pakaiBawaan() || select._cselect || select.multiple || select.size > 1 || select.hasAttribute('data-native')) return;
+        if (select._cselect || select.multiple || select.size > 1 || select.hasAttribute('data-native')) return;
         select._cselect = new CSelect(select);
     }
 

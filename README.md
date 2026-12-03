@@ -59,7 +59,7 @@ frontend/                            satu-satunya folder yang dikirim ke browser
     warga/   dashboard, pengajuan-baru, surat-saya
     admin/   beranda (ringkasan admin), verifikasi, arsip
   js/
-    core/    app, api, store, config, actions, select (menu pilihan), translations, pwa
+    core/    app, api, store, config, actions, select (menu pilihan), tanggal (kalender), lapisan (wadah pop-up), translations, pwa
     umum/    catalog, qrValidator, letterTemplate, lightbox (pratinjau berkas), notifikasi
     warga/   formWizard, tracking, dashboard
     admin/   admin, beranda

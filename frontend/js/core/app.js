@@ -49,6 +49,7 @@ class App {
         this.bindQuickTrack();
         this.bindMobileSidebar();
         this.bindLoginUX();
+        this.bindLogoutConfirm();
         this.syncUserToFormInputs();
         this.updateRoleUI();
         this.updateStatsUI();
@@ -714,6 +715,7 @@ class App {
         store.clearSessionData();
         this.currentRole = 'citizen';
         this.updateRoleUI();
+        this.closeModal('logoutModal');
         this.requireLogin();
         this.showToast('Sesi Anda telah berakhir. Silakan login kembali.', 'warning');
     }
@@ -890,8 +892,20 @@ class App {
         modal.querySelectorAll('.auth-error, .auth-ok').forEach(b => b.classList.add('hidden'));
     }
 
-    // Kartu sukses: putih polos di tengah atas, hilang sendiri. Teks selalu lewat textContent (bukan HTML).
+    // ---- PESAN: satu gaya kartu di tengah atas, hilang sendiri atau ditutup dengan × ----
+    // Teks selalu lewat textContent (bukan HTML); tag, entitas, emoji, dan tanda seru dibersihkan.
+    showToast(message, type = 'info', detail = '') {
+        const bersih = (v) => new DOMParser().parseFromString(String(v || ''), 'text/html').body.textContent
+            .replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F]/gu, '')
+            .replace(/!+/g, '').replace(/\s+/g, ' ').trim();
+        this._kartu(['success', 'info', 'warning', 'error'].includes(type) ? type : 'info', bersih(message), bersih(detail));
+    }
+
     showSuccess(title, detail = '') {
+        this._kartu('success', String(title || ''), String(detail || ''));
+    }
+
+    _kartu(type, title, detail) {
         if (!title) return;
         let host = document.getElementById('successHost');
         if (!host) {
@@ -902,15 +916,35 @@ class App {
             host.setAttribute('aria-live', 'polite');
             document.body.appendChild(host);
         }
-        // hanya satu kartu pada satu waktu; yang baru menggantikan yang lama
-        Array.from(host.children).forEach(c => { clearTimeout(c._hide); c.remove(); });
+        const buang = (c) => {
+            clearTimeout(c._hide);
+            c.classList.add('ok-out');
+            c._hide = setTimeout(() => c.remove(), 250);
+        };
+        const lama = type === 'error' || type === 'warning' ? 5000 : 3000;
+        const kunci = [type, title, detail].join('|');
+        // pesan yang sama yang masih tampil tidak ditumpuk; cukup diperpanjang waktunya
+        const kembar = Array.from(host.children).find(c => c.dataset.key === kunci);
+        if (kembar) {
+            clearTimeout(kembar._hide);
+            kembar.classList.remove('ok-out');
+            kembar._hide = setTimeout(() => buang(kembar), lama);
+            return;
+        }
 
+        const ikon = {
+            success: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+            info: '<path d="M12 11v7M12 6.5v.01"/>',
+            warning: '<path d="M12 6v8M12 17.5v.01"/>',
+            error: '<path d="M7 7l10 10M17 7L7 17"/>'
+        };
         const card = document.createElement('div');
-        card.className = 'ok-card';
+        card.className = 'ok-card is-' + type;
+        card.dataset.key = kunci;
         const ico = document.createElement('span');
         ico.className = 'ok-ico';
         ico.setAttribute('aria-hidden', 'true');
-        ico.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+        ico.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ikon[type]}</svg>`;
         const txt = document.createElement('span');
         txt.className = 'ok-txt';
         const h = document.createElement('strong');
@@ -921,57 +955,16 @@ class App {
             p.textContent = detail;
             txt.appendChild(p);
         }
-        card.append(ico, txt);
+        const tutup = document.createElement('button');
+        tutup.type = 'button';
+        tutup.className = 'ok-tutup';
+        tutup.setAttribute('aria-label', t('pesan.tutup'));
+        tutup.textContent = '×';
+        tutup.addEventListener('click', () => buang(card));
+        card.append(ico, txt, tutup);
         host.appendChild(card);
-
-        card._hide = setTimeout(() => {
-            card.classList.add('ok-out');
-            card._hide = setTimeout(() => card.remove(), 250);
-        }, 3000);
-    }
-
-    showToast(message, type = 'info') {
-        // pesan sukses memakai kartu sukses; teksnya dibersihkan dari tag HTML, emoji, dan tanda seru
-        if (type === 'success') {
-            const plain = new DOMParser().parseFromString(String(message), 'text/html').body.textContent
-                .replace(/[\u{1F000}-\u{1FFFF}☀-➿️]/gu, '')
-                .replace(/!+/g, '').replace(/\s+/g, ' ').trim();
-            this.showSuccess(plain);
-            return;
-        }
-
-        const container = document.getElementById('toastContainer');
-        if (!container) return;
-
-        // pesan yang sama yang masih tampil tidak ditumpuk lagi; cukup diperpanjang waktunya
-        const key = type + '|' + message;
-        const dup = Array.from(container.children).find(c => c.dataset.key === key);
-        if (dup) {
-            clearTimeout(dup._hide);
-            dup.style.opacity = '';
-            dup.style.transform = '';
-            dup._hide = setTimeout(() => dup.remove(), 3500);
-            return;
-        }
-
-        const toast = document.createElement('div');
-        toast.className = `toast toast-${type}`;
-        toast.dataset.key = key;
-
-        let icon = 'fa-circle-info';
-        if (type === 'success') icon = 'fa-circle-check text-emerald-400';
-        if (type === 'warning') icon = 'fa-triangle-exclamation text-amber-400';
-        if (type === 'error') icon = 'fa-circle-xmark text-rose-400';
-
-        toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
-        container.appendChild(toast);
-
-        toast._hide = setTimeout(() => {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateY(10px)';
-            toast.style.transition = 'all 0.3s ease';
-            toast._hide = setTimeout(() => toast.remove(), 300);
-        }, 3500);
+        while (host.children.length > 3) { clearTimeout(host.firstElementChild._hide); host.firstElementChild.remove(); }
+        card._hide = setTimeout(() => buang(card), lama);
     }
 
     muatUlang() {
@@ -1025,8 +1018,24 @@ class App {
         document.body.style.setProperty('--banner-h', banner.offsetHeight + 'px');
     }
 
-    // ---- LOGOUT: Instant & Absolute Logout ----
+    // ---- LOGOUT: minta persetujuan dulu, baru keluar ----
+    mintaLogout() {
+        this.closeProfileDropdown();
+        this.closeMobileSidebar();
+        this.openModal('logoutModal');
+        const batal = document.getElementById('logoutBatal');
+        if (batal) batal.focus({ preventScroll: true });
+    }
+
+    bindLogoutConfirm() {
+        const modal = document.getElementById('logoutModal');
+        if (!modal) return;
+        modal.addEventListener('click', (e) => { if (e.target === modal) this.closeModal('logoutModal'); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closeModal('logoutModal'); });
+    }
+
     handleLogout() {
+        this.closeModal('logoutModal');
         // Hapus token + seluruh data sesi di browser
         store.clearSessionData();
         this.currentRole = 'citizen';
@@ -1040,7 +1049,7 @@ class App {
         // Force require login screen immediately!
         this.requireLogin();
 
-        this.showToast('Anda telah berhasil keluar dari akun.', 'info');
+        this.showToast(t('ok.logout.title'), 'info', t('ok.logout.line'));
     }
 
     // ---- SEARCH: Global search handler from topbar ----
