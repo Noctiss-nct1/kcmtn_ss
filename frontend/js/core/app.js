@@ -987,6 +987,16 @@ class App {
             return;
         }
         const local = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+        // Salah alamat di komputer sendiri: pindah otomatis jika server aplikasi hidup.
+        // Syarat port != 5000 mencegah muat ulang berulang saat sudah berada di server aplikasi.
+        if (state === 'wrong' && local && location.port !== '5000') {
+            try {
+                // 'no-cors': cukup tahu server menjawab, isinya tidak dibaca
+                await fetch('http://localhost:5000/api/health', { mode: 'no-cors', cache: 'no-store' });
+                location.replace('http://localhost:5000/' + location.search + location.hash);
+                return;
+            } catch (_) { /* server belum dijalankan: tampilkan peringatan */ }
+        }
         const title = document.getElementById('serverBannerTitle');
         const desc = document.getElementById('serverBannerDesc');
         const link = document.getElementById('serverBannerLink');
