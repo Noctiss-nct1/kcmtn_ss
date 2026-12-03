@@ -79,6 +79,26 @@ test('ganti password: perangkat ini tetap "Ingat saya", perangkat lain tidak bis
     assert.strictEqual((await api('POST', '/auth/refresh', { token: lain })).s, 401);
 });
 
+test('keluar dari semua perangkat: semua sesi akun itu dicabut, akun lain tidak ikut', async () => {
+    const admin = await login(NIP, 'admin', true);
+    const ini = await login(NIK_A, 'citizen', true);
+    const lain = await login(NIK_A, 'citizen', false);
+    assert.strictEqual((await api('GET', '/auth/me', { token: lain })).s, 200);
+    assert.strictEqual((await api('POST', '/auth/logout-all')).s, 401, 'tanpa login ditolak');
+
+    // sengaja tanpa jeda: token yang terbit pada detik yang sama pun harus tercabut
+    assert.strictEqual((await api('POST', '/auth/logout-all', { token: ini })).s, 200);
+    for (const token of [ini, lain]) {
+        assert.strictEqual((await api('GET', '/auth/me', { token })).s, 401);
+        assert.strictEqual((await api('POST', '/auth/refresh', { token })).s, 401);
+    }
+    assert.strictEqual((await api('GET', '/auth/me', { token: admin })).s, 200, 'akun lain tetap masuk');
+
+    await sleep(1100);
+    const baru = await login(NIK_A, 'citizen', true);
+    assert.strictEqual((await api('GET', '/auth/me', { token: baru })).s, 200, 'login ulang langsung bisa');
+});
+
 // harus paling akhir: akun A diblokir
 test('akun diblokir tidak bisa memperpanjang sesi, walau status lama masih tersimpan di cache', async () => {
     const ingat = await login(NIK_A, 'citizen', true);

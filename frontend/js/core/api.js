@@ -105,6 +105,10 @@ class ESuratAPI {
         if (data && data.token && store.getToken() === lama) store.setToken(data.token, store.keepsSession());
     }
 
+    async logoutAll() {
+        return this.request('/auth/logout-all', { method: 'POST' });
+    }
+
     async me() {
         const data = await this.request('/auth/me');
         return data.user;

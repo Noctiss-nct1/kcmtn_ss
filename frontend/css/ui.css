@@ -943,5 +943,6 @@
 .konfirm-card p { font-size: 0.86rem; color: var(--gray-500); line-height: 1.5; margin: 0 0 1.15rem; }
 .konfirm-aksi { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
 .konfirm-btn { min-height: 46px; font: inherit; font-weight: 700; cursor: pointer; border-radius: var(--radius-md); border: 1.5px solid var(--gray-200); background: transparent; color: var(--gray-700); }
+.konfirm-btn:disabled { opacity: 0.6; cursor: progress; }
 .konfirm-btn.konfirm-bahaya { background: #e11d48; border-color: #e11d48; color: #fff; }
 [data-theme="dark"] .konfirm-ico { background: rgba(225, 29, 72, 0.18); color: #fb7185; }

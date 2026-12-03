@@ -414,6 +414,20 @@ app.post('/api/auth/refresh', requireAuth, async (req, res) => {
     }
 });
 
+// 3b1b. Keluar dari semua perangkat (termasuk yang sedang dipakai)
+app.post('/api/auth/logout-all', requireAuth, async (req, res) => {
+    try {
+        // Awal detik BERIKUTNYA: token yang terbit pada detik yang sama dengan permintaan ini ikut dicabut.
+        const sejak = new Date((Math.floor(Date.now() / 1000) + 1) * 1000).toISOString();
+        if (!(await revokeSessions(req.user.sub, sejak))) {
+            return res.status(500).json({ error: 'Sesi di perangkat lain belum bisa diakhiri. Coba lagi.' });
+        }
+        res.json({ message: 'Semua sesi telah diakhiri.' });
+    } catch (err) {
+        fail(res, err, 'logout-all');
+    }
+});
+
 // 3b2. Profil: warga/petugas hanya boleh mengubah data dirinya sendiri (NIK/NIP/peran TIDAK bisa diubah)
 app.patch('/api/users/me', requireAuth, async (req, res) => {
     try {

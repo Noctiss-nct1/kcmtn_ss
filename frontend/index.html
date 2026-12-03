@@ -20,7 +20,7 @@
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="css/styles.css">
-    <script src="js/core/awal.js?v=4.1"></script>
+    <script src="js/core/awal.js?v=4.2"></script>
 </head>
 
 <body>
@@ -1087,7 +1087,7 @@
                                 <div>
                                     <h3 style="font-size:0.9rem; font-weight:700; color:var(--gray-800); margin-bottom:0.5rem;">Keluar dari Semua Perangkat</h3>
                                     <p style="font-size:0.8rem; color:var(--gray-500); margin-bottom:0.85rem;">Sesi login Anda di semua perangkat akan dihapus. Anda perlu login kembali.</p>
-                                    <button class="btn btn-sm" style="background:var(--rose-50, #fff1f2); color:var(--rose-600, #e11d48); border:1px solid var(--rose-200, #fecdd3);" data-onclick="app.mintaLogout()">
+                                    <button class="btn btn-sm" style="background:var(--rose-50, #fff1f2); color:var(--rose-600, #e11d48); border:1px solid var(--rose-200, #fecdd3);" data-onclick="app.mintaLogout(true)">
                                         <i class="fa-solid fa-right-from-bracket"></i> Keluar dari Semua Perangkat
                                     </button>
                                 </div>
@@ -1642,37 +1642,37 @@
             <p id="logoutDesc" data-i18n="konfirm.logout.desc">Anda perlu login lagi untuk memakai layanan.</p>
             <div class="konfirm-aksi">
                 <button type="button" class="konfirm-btn" id="logoutBatal" data-onclick="app.closeModal('logoutModal')" data-i18n="konfirm.batal">Batal</button>
-                <button type="button" class="konfirm-btn konfirm-bahaya" data-onclick="app.handleLogout()" data-i18n="konfirm.logout.ya">Ya, keluar</button>
+                <button type="button" class="konfirm-btn konfirm-bahaya" id="logoutYa" data-onclick="app.konfirmasiLogout()" data-i18n="konfirm.logout.ya">Ya, keluar</button>
             </div>
         </div>
     </div>
 
     <!-- Scripts -->
-    <script src="js/core/actions.js?v=4.1"></script>
-    <script src="js/core/config.js?v=4.1"></script>
-    <script src="js/core/store.js?v=4.1"></script>
-    <script src="js/core/api.js?v=4.1"></script>
+    <script src="js/core/actions.js?v=4.2"></script>
+    <script src="js/core/config.js?v=4.2"></script>
+    <script src="js/core/store.js?v=4.2"></script>
+    <script src="js/core/api.js?v=4.2"></script>
     <script src="js/vendor/qrcode.min.js"></script>
-    <script src="js/umum/catalog.js?v=4.1"></script>
-    <script src="js/warga/formWizard.js?v=4.1"></script>
-    <script src="js/warga/tracking.js?v=4.1"></script>
-    <script src="js/umum/lightbox.js?v=4.1"></script>
-    <script src="js/umum/notifikasi.js?v=4.1"></script>
-    <script src="js/admin/admin.js?v=4.1"></script>
-    <script src="js/admin/beranda.js?v=4.1"></script>
-    <script src="js/umum/letterTemplate.js?v=4.1"></script>
-    <script src="js/umum/qrValidator.js?v=4.1"></script>
-    <script src="js/core/translations.js?v=4.1"></script>
-    <script src="js/core/validasi.js?v=4.1"></script>
-    <script src="js/core/kekuatan.js?v=4.1"></script>
-    <script src="js/core/lapisan.js?v=4.1"></script>
-    <script src="js/core/select.js?v=4.1"></script>
-    <script src="js/core/tanggal.js?v=4.1"></script>
-    <script src="js/core/app.js?v=4.1"></script>
-    <script src="js/core/pwa.js?v=4.1"></script>
+    <script src="js/umum/catalog.js?v=4.2"></script>
+    <script src="js/warga/formWizard.js?v=4.2"></script>
+    <script src="js/warga/tracking.js?v=4.2"></script>
+    <script src="js/umum/lightbox.js?v=4.2"></script>
+    <script src="js/umum/notifikasi.js?v=4.2"></script>
+    <script src="js/admin/admin.js?v=4.2"></script>
+    <script src="js/admin/beranda.js?v=4.2"></script>
+    <script src="js/umum/letterTemplate.js?v=4.2"></script>
+    <script src="js/umum/qrValidator.js?v=4.2"></script>
+    <script src="js/core/translations.js?v=4.2"></script>
+    <script src="js/core/validasi.js?v=4.2"></script>
+    <script src="js/core/kekuatan.js?v=4.2"></script>
+    <script src="js/core/lapisan.js?v=4.2"></script>
+    <script src="js/core/select.js?v=4.2"></script>
+    <script src="js/core/tanggal.js?v=4.2"></script>
+    <script src="js/core/app.js?v=4.2"></script>
+    <script src="js/core/pwa.js?v=4.2"></script>
 
     <!-- Dashboard widget data renderer -->
-    <script src="js/warga/dashboard.js?v=4.1"></script>
+    <script src="js/warga/dashboard.js?v=4.2"></script>
 
 </body>
 

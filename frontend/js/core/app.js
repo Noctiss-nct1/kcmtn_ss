@@ -711,7 +711,7 @@ class App {
 
     // Sesi habis / token ditolak server
     handleSessionExpired() {
-        if (!store.isLoggedIn) return;
+        if (!store.isLoggedIn || this._keluarSemuaBerjalan) return;
         store.clearSessionData();
         this.currentRole = 'citizen';
         this.updateRoleUI();
@@ -1019,7 +1019,17 @@ class App {
     }
 
     // ---- LOGOUT: minta persetujuan dulu, baru keluar ----
-    mintaLogout() {
+    mintaLogout(semua = false) {
+        if (this._keluarSemuaBerjalan) return;
+        this._logoutSemua = semua === true;
+        // satu jendela konfirmasi untuk dua jenis keluar; data-i18n ikut diganti agar tetap benar saat ganti bahasa
+        const awalan = this._logoutSemua ? 'konfirm.semua.' : 'konfirm.logout.';
+        [['logoutTitle', 'title'], ['logoutDesc', 'desc'], ['logoutYa', 'ya']].forEach(([id, bagian]) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.setAttribute('data-i18n', awalan + bagian);
+            el.textContent = t(awalan + bagian);
+        });
         this.closeProfileDropdown();
         this.closeMobileSidebar();
         this.openModal('logoutModal');
@@ -1034,7 +1044,32 @@ class App {
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closeModal('logoutModal'); });
     }
 
-    handleLogout() {
+    konfirmasiLogout() {
+        return this._logoutSemua ? this.logoutSemuaPerangkat() : this.handleLogout();
+    }
+
+    // Cabut semua sesi di server; baru keluar dari perangkat ini bila server berhasil mencatatnya
+    async logoutSemuaPerangkat() {
+        if (this._keluarSemuaBerjalan) return;
+        const tombol = document.getElementById('logoutYa');
+        this._keluarSemuaBerjalan = true; // permintaan lain yang ditolak selama proses ini bukan "sesi berakhir"
+        if (tombol) tombol.disabled = true;
+        let gagal = null;
+        try {
+            await window.api.logoutAll();
+        } catch (err) {
+            gagal = err;
+        }
+        this._keluarSemuaBerjalan = false;
+        if (tombol) tombol.disabled = false;
+
+        if (!gagal) return this.handleLogout('ok.semua.title', 'ok.semua.line');
+        this.closeModal('logoutModal');
+        if (gagal.status === 401) return this.handleSessionExpired(); // sesi ini memang sudah tidak berlaku
+        this.showToast(t('semua.gagal'), 'error', gagal.message);
+    }
+
+    handleLogout(judul = 'ok.logout.title', baris = 'ok.logout.line') {
         this.closeModal('logoutModal');
         // Hapus token + seluruh data sesi di browser
         store.clearSessionData();
@@ -1049,7 +1084,7 @@ class App {
         // Force require login screen immediately!
         this.requireLogin();
 
-        this.showToast(t('ok.logout.title'), 'info', t('ok.logout.line'));
+        this.showToast(t(judul), 'info', t(baris));
     }
 
     // ---- SEARCH: Global search handler from topbar ----
