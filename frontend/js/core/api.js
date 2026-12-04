@@ -79,6 +79,7 @@ class ESuratAPI {
             timeline,
             verificationLogs: timeline.map(t => ({ time: t.time || '', at: t.at || '', status: t.status || '', note: t.note || '' })),
             signedBy: a.signedBy || '',
+            signerNip: a.signerNip || '',
             qrCodeHash: a.qrCodeHash || '',
             officialSignatory: a.signedBy ? { nama: a.signedBy, qrHash: a.qrCodeHash || '' } : null
         };
@@ -165,10 +166,10 @@ class ESuratAPI {
         return created;
     }
 
-    async updateApplicationStatus(appId, status, rejectionNote = '', letterNumber = '', signedBy = '') {
+    async updateApplicationStatus(appId, status, rejectionNote = '', letterNumber = '') {
         const result = await this.request(`/applications/${encodeURIComponent(appId)}/status`, {
             method: 'PATCH',
-            body: { status, rejectionNote, letterNumber, signedBy }
+            body: { status, rejectionNote, letterNumber }
         });
         const updated = this.mapAppOut(result.application);
         store.upsertApplication(updated);

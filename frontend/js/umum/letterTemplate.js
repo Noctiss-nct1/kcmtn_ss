@@ -70,7 +70,9 @@ class LetterTemplateComponent {
         const qrHash = (appData.officialSignatory && appData.officialSignatory.qrHash) || appData.qrCodeHash || appData.id;
         const siteBase = (window.ESURAT_PUBLIC_URL || window.location.origin).replace(/\/+$/, '');
         const verifyUrl = `${siteBase}/#cek-keaslian?kode=${encodeURIComponent(qrHash)}`;
-        const signatoryName = (appData.signedBy || (appData.officialSignatory && appData.officialSignatory.nama) || '').toUpperCase();
+        // Penandatangan = Camat; nama ditulis apa adanya agar gelar (mis. S.I.P.) tidak berubah
+        const signatoryName = appData.signedBy || (appData.officialSignatory && appData.officialSignatory.nama) || '';
+        const signatoryNip = appData.signerNip || '';
         const dateNowStr = new Date(appData.updatedAt || appData.createdAt).toLocaleDateString('id-ID', {
             day: 'numeric', month: 'long', year: 'numeric'
         });
@@ -204,6 +206,7 @@ class LetterTemplateComponent {
                         <div style="font-size:10.5px; line-height:1.25; color:#111; margin-bottom:2px;">Ditandatangani Secara Elektronik Oleh :</div>
                         <div style="font-size:12.5px; font-weight:700; line-height:1.25; margin-bottom:14px; color:#000;">CAMAT SANGASANGA</div>
                         <div style="font-size:12.5px; font-weight:700; line-height:1.25; color:#000;">${esc(signatoryName)}</div>
+                        ${signatoryNip ? `<div style="font-size:11px; line-height:1.35; color:#000;">NIP. ${esc(signatoryNip)}</div>` : ''}
                     </div>
                     <!-- Verified Badge Bottom Right -->
                     <div style="position:absolute; bottom:8px; right:8px; display:flex; align-items:center; justify-content:center;">

@@ -455,8 +455,8 @@ class AdminComponent {
         }
 
         try {
-            // signedBy dikosongkan: server memakai nama akun admin yang sedang login
-            await window.api.updateApplicationStatus(appId, status, note, letterNum, '');
+            // penandatangan (Camat) ditentukan server
+            await window.api.updateApplicationStatus(appId, status, note, letterNum);
         } catch (err) {
             if (submitBtn) {
                 submitBtn.disabled = false;

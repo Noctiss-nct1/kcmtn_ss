@@ -20,6 +20,12 @@ cp .env.example .env        # lalu isi SUPABASE_URL, SUPABASE_SECRET_KEY, JWT_SE
 
 Saat produksi, isi juga `NODE_ENV=production`, `PUBLIC_URL` (alamat resmi situs, dipakai pada QR di surat), dan `JWT_SECRET` yang kuat.
 
+## Penandatangan surat
+
+Surat hanya ditandatangani Camat; admin kecamatan memverifikasi dan menerbitkannya. Bawaan: Sudarmadi, S.I.P.
+(`backend/camat.js`). Bila Camat berganti, isi `CAMAT_NAMA` dan `CAMAT_NIP`; surat yang sudah terbit tidak berubah.
+Database lama perlu menjalankan `database/migrations/006-ttd-camat.sql` sebelum admin dapat menyetujui surat.
+
 ## Kode OTP email
 
 Email bersifat opsional. Bila diisi saat daftar, akun baru dibuat setelah pendaftar memasukkan kode 6 digit yang dikirim ke email itu.

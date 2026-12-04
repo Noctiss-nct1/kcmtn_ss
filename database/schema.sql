@@ -54,6 +54,7 @@ DROP FUNCTION IF EXISTS nomor_urut_surat();
 DROP FUNCTION IF EXISTS daftar_warga(TEXT, TEXT, TEXT, TEXT, TEXT);
 DROP FUNCTION IF EXISTS buat_pengajuan(TEXT, UUID, TEXT, TEXT, JSONB, JSONB, JSONB);
 DROP FUNCTION IF EXISTS ubah_status_pengajuan(TEXT, TEXT, TEXT, UUID, TEXT, TEXT, TEXT);
+DROP FUNCTION IF EXISTS ubah_status_pengajuan(TEXT, TEXT, TEXT, UUID, TEXT, TEXT, TEXT, TEXT);
 DROP SEQUENCE IF EXISTS letter_number_seq;
 DROP SEQUENCE IF EXISTS urutan_nomor_surat;
 
@@ -122,7 +123,7 @@ CREATE TABLE petugas (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     akun_id      UUID NOT NULL REFERENCES akun (id) ON DELETE CASCADE,
     nip          VARCHAR(30) NOT NULL,
-    nama         VARCHAR(100) NOT NULL,                     -- dipakai sebagai nama penandatangan pada surat
+    nama         VARCHAR(100) NOT NULL,                     -- nama pegawai (bukan penandatangan surat: itu Camat)
     jabatan      VARCHAR(100),
     no_hp        VARCHAR(20),
     alamat       TEXT,
@@ -165,7 +166,8 @@ CREATE TABLE pengajuan (
     nomor_surat          VARCHAR(100),
     tanggal_terbit       TIMESTAMPTZ,
     kode_qr              VARCHAR(32),
-    ditandatangani_oleh  VARCHAR(100),
+    ditandatangani_oleh  VARCHAR(100),                      -- nama Camat saat surat terbit
+    nip_penandatangan    VARCHAR(30),                       -- NIP Camat saat surat terbit
     petugas_id           UUID REFERENCES petugas (id) ON DELETE SET NULL,          -- petugas yang terakhir memproses
     dibuat_pada          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     diubah_pada          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -309,7 +311,7 @@ $$;
 -- Pesan kesalahan khusus dibaca server: PENGAJUAN_TIDAK_ADA, SURAT_SUDAH_TERBIT, DATA_TERBIT_TIDAK_LENGKAP, STATUS_TIDAK_VALID
 CREATE FUNCTION ubah_status_pengajuan(
     p_id TEXT, p_status TEXT, p_catatan TEXT, p_petugas_id UUID,
-    p_nomor_surat TEXT, p_ditandatangani_oleh TEXT, p_kode_qr TEXT
+    p_nomor_surat TEXT, p_ditandatangani_oleh TEXT, p_kode_qr TEXT, p_nip_penandatangan TEXT DEFAULT NULL
 ) RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE
     v_status_lama TEXT;
@@ -330,7 +332,8 @@ BEGIN
         UPDATE pengajuan
            SET status = 'approved', catatan_petugas = COALESCE(v_catatan, catatan_petugas),
                nomor_surat = p_nomor_surat, tanggal_terbit = NOW(), kode_qr = p_kode_qr,
-               ditandatangani_oleh = p_ditandatangani_oleh, petugas_id = p_petugas_id, diubah_pada = NOW()
+               ditandatangani_oleh = p_ditandatangani_oleh, nip_penandatangan = p_nip_penandatangan,
+               petugas_id = p_petugas_id, diubah_pada = NOW()
          WHERE id = p_id;
         INSERT INTO riwayat_pengajuan (pengajuan_id, langkah, status_langkah, catatan, petugas_id)
         VALUES (p_id, 'Penerbitan Surat & TTD Digital', 'completed',
@@ -372,11 +375,11 @@ $$;
 REVOKE ALL ON FUNCTION nomor_urut_surat() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION daftar_warga(TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION buat_pengajuan(TEXT, UUID, TEXT, TEXT, JSONB, JSONB, JSONB) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION ubah_status_pengajuan(TEXT, TEXT, TEXT, UUID, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION ubah_status_pengajuan(TEXT, TEXT, TEXT, UUID, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION nomor_urut_surat() TO service_role;
 GRANT EXECUTE ON FUNCTION daftar_warga(TEXT, TEXT, TEXT, TEXT, TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION buat_pengajuan(TEXT, UUID, TEXT, TEXT, JSONB, JSONB, JSONB) TO service_role;
-GRANT EXECUTE ON FUNCTION ubah_status_pengajuan(TEXT, TEXT, TEXT, UUID, TEXT, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION ubah_status_pengajuan(TEXT, TEXT, TEXT, UUID, TEXT, TEXT, TEXT, TEXT) TO service_role;
 
 -- ----------------------------------------------------------------------------------------
 -- 3. KEAMANAN (RLS)

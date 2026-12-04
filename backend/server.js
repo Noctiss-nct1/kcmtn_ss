@@ -22,6 +22,7 @@ const { cleanupOrphanUploads } = require('./scripts/cleanup-uploads');
 const { sendMail, buildResetEmail, buildOtpEmail } = require('./mailer');
 const { OTP_TTL_MIN, looksLikeOtp, issueOtp, discardOtp, useOtp } = require('./otp');
 const captcha = require('./captcha');
+const { camat } = require('./camat');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -988,6 +989,7 @@ app.patch('/api/applications/:id/status', requireAdmin, async (req, res) => {
 
         let nomorSurat = null, kodeQr = null, ttd = null;
         if (status === 'approved') {
+            ttd = camat(); // selalu Camat, bukan akun admin yang menekan "Setujui"
             nomorSurat = requestedNumber;
             if (!nomorSurat) {
                 // Urutan dari sequence database (atomik, anti-bentrok). Jika fungsi belum ada -> fallback hitung baris.
@@ -1002,7 +1004,6 @@ app.patch('/api/applications/:id/status', requireAdmin, async (req, res) => {
                 nomorSurat = `B-${seq}/KC.SS/000/${mm}/${yyyy}`;
             }
             kodeQr = crypto.randomBytes(8).toString('hex');
-            ttd = str(req.body.signedBy, 100) || petugas.nama || 'Camat Sanga-sanga';
         }
 
         const { error } = await supabase.rpc('ubah_status_pengajuan', {
@@ -1011,8 +1012,9 @@ app.patch('/api/applications/:id/status', requireAdmin, async (req, res) => {
             p_catatan: catatan || null,
             p_petugas_id: petugas.id,
             p_nomor_surat: nomorSurat,
-            p_ditandatangani_oleh: ttd,
-            p_kode_qr: kodeQr
+            p_ditandatangani_oleh: ttd ? ttd.nama : null,
+            p_kode_qr: kodeQr,
+            ...(ttd ? { p_nip_penandatangan: ttd.nip || null } : {}) // perlu migrasi 006
         });
         if (error) {
             const msg = `${error.message || ''}`;
@@ -1146,6 +1148,7 @@ function mapPengajuanOut(p) {
         letterNumber: p.nomor_surat,
         letterDate: fmtDate(p.tanggal_terbit),
         signedBy: p.ditandatangani_oleh,
+        signerNip: p.nip_penandatangan,
         qrCodeHash: p.kode_qr,
         timeline: (p.riwayat_pengajuan || []).slice().sort(byId).map(r => ({
             step: r.langkah,

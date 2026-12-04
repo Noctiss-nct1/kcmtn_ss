@@ -193,7 +193,7 @@ async function cleanup() {
         check('Petugas: proses -> 200, riwayat bertambah & catatan tersimpan', proc.s === 200 && proc.j.application.timeline.length === 3 && proc.j.application.timeline[2].note === 'Sedang dicek');
         const appr = await api('PATCH', `/applications/${app1.id}/status`, { token: tokAdm, body: { status: 'approved' } });
         const done = appr.j && appr.j.application;
-        check('Petugas: setujui -> nomor surat, QR 16 hex, tanggal terbit, penandatangan = nama petugas', appr.s === 200 && /^B-\d+\/KC\.SS\/000\/\d{2}\/\d{4}$/.test(done.letterNumber) && /^[0-9a-f]{16}$/.test(done.qrCodeHash) && done.signedBy === 'Petugas Uji E2E' && /\d{4}/.test(done.letterDate), JSON.stringify(appr.j));
+        check('Petugas: setujui -> nomor surat, QR 16 hex, tanggal terbit, penandatangan = Camat', appr.s === 200 && /^B-\d+\/KC\.SS\/000\/\d{2}\/\d{4}$/.test(done.letterNumber) && /^[0-9a-f]{16}$/.test(done.qrCodeHash) && done.signedBy === require('../backend/camat').camat().nama && done.signerNip === require('../backend/camat').camat().nip &&/\d{4}/.test(done.letterDate), JSON.stringify(appr.j));
         check('Surat terbit tidak bisa diubah lagi -> 409', (await api('PATCH', `/applications/${app1.id}/status`, { token: tokAdm, body: { status: 'rejected' } })).s === 409);
         check('Riwayat mencatat penerbitan; total 4 baris di tabel riwayat_pengajuan', done.timeline.some(t => /Penerbitan/.test(t.step)) && (await count('riwayat_pengajuan', 'pengajuan_id', app1.id)) === 4);
         const { data: prow } = await sb.from('pengajuan').select('petugas_id, tanggal_terbit').eq('id', app1.id).single();
